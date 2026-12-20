@@ -5,6 +5,7 @@ import { roleOf } from '../access/roles'
 import { buildArticleSearchText } from '../lib/article-search-text'
 import { extractInlineMediaIds } from '../lib/inline-media'
 import { getArticleReviewHash } from '../lib/article-review'
+import { toSafeHttpUrl } from '../lib/external-url'
 
 export const Articles: CollectionConfig = {
   slug: 'articles',
@@ -90,6 +91,8 @@ export const Articles: CollectionConfig = {
           name: 'url',
           type: 'text',
           required: true,
+          validate: (value) =>
+            toSafeHttpUrl(value) ? true : 'Source URL must be an absolute HTTP or HTTPS URL.',
         },
         {
           name: 'accessedAt',
