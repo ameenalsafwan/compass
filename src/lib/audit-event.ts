@@ -11,6 +11,8 @@ export type AuditAction =
   | 'staff.created'
   | 'staff.role_changed'
   | 'staff.deleted'
+  | 'staff.login_succeeded'
+  | 'staff.logout'
   | 'media.rights_metadata_changed'
   | 'media.rights_verified'
   | 'media.rights_revoked'

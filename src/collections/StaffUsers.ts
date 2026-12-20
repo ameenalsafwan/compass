@@ -39,6 +39,30 @@ export const StaffUsers: CollectionConfig = {
     },
   ],
   hooks: {
+    afterLogin: [
+      async ({ req, user }) => {
+        await recordAuditEvent({
+          req,
+          action: 'staff.login_succeeded',
+          targetCollection: 'staff-users',
+          targetID: user.id,
+        })
+        return user
+      },
+    ],
+    afterLogout: [
+      async ({ req }) => {
+        const user = req.user as { id?: string | number } | null
+        if (user?.id !== undefined) {
+          await recordAuditEvent({
+            req,
+            action: 'staff.logout',
+            targetCollection: 'staff-users',
+            targetID: user.id,
+          })
+        }
+      },
+    ],
     afterChange: [
       async ({ doc, previousDoc, operation, req }) => {
         if (operation === 'create') {
