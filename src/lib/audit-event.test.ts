@@ -26,7 +26,7 @@ test('records a minimal event for an authenticated staff actor', async () => {
   assert.deepEqual(captured, {
     collection: 'audit-events',
     data: {
-      actor: 'staff-17',
+      actorID: 'staff-17',
       actorRole: 'publisher',
       action: 'article.published',
       targetCollection: 'articles',
