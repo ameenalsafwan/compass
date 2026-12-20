@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { hasPublishedArticleUsingMedia } from '../lib/published-media-usage'
-import { allowRoles, roleOf, verifiedMediaOrStaff } from '../access/roles'
+import { allowRoles, manageMediaRights, roleOf, verifiedMediaOrStaff } from '../access/roles'
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -61,7 +61,8 @@ export const Media: CollectionConfig = {
       defaultValue: false,
       required: true,
       access: {
-        update: ({ req }) => ['administrator', 'publisher'].includes(roleOf(req.user) || ''),
+        create: manageMediaRights,
+        update: manageMediaRights,
       },
       admin: {
         description: 'Only verified assets can be read publicly.',

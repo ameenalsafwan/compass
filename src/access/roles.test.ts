@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { allowRoles, publishedOrStaff, roleOf, verifiedMediaOrStaff } from './roles'
+import { allowRoles, manageMediaRights, publishedOrStaff, roleOf, verifiedMediaOrStaff } from './roles'
 
 test('recognizes only the four configured staff roles', () => {
   assert.equal(roleOf({ role: 'administrator' }), 'administrator')
@@ -39,4 +39,13 @@ test('public media reads are constrained to rights-verified assets', () => {
   assert.deepEqual(verifiedMediaOrStaff({ req: { user: { role: 'unknown' } } } as never), {
     rightsVerified: { equals: true },
   })
+})
+
+
+test('only administrators and publishers can verify media rights', () => {
+  assert.equal(manageMediaRights({ req: { user: { role: 'administrator' } } } as never), true)
+  assert.equal(manageMediaRights({ req: { user: { role: 'publisher' } } } as never), true)
+  assert.equal(manageMediaRights({ req: { user: { role: 'editor' } } } as never), false)
+  assert.equal(manageMediaRights({ req: { user: { role: 'reviewer' } } } as never), false)
+  assert.equal(manageMediaRights({ req: { user: null } } as never), false)
 })

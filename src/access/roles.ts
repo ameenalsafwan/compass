@@ -29,6 +29,11 @@ export const publishedOrStaff: Access = ({ req }) => {
   }
 }
 
+export const manageMediaRights: Access = ({ req }) => {
+  const role = roleOf(req.user)
+  return role === 'administrator' || role === 'publisher'
+}
+
 export const verifiedMediaOrStaff: Access = ({ req }) => {
   if (roleOf(req.user)) return true
 
