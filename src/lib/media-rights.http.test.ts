@@ -309,6 +309,28 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     const timestampProtectedDoc = await responseDocument(publisherTimestampUpdate)
     assert.equal(timestampProtectedDoc.rightsReviewedAt, originalReviewDate)
 
+    const editorRightsChange = await jsonRequest(
+      'PATCH',
+      `media/${publisherMedia.id}`,
+      tokens.get('editor')!,
+      { licenseEvidence: 'Updated evidence supplied by an editor.' },
+    )
+    assert.equal(editorRightsChange.status, 200, await editorRightsChange.clone().text())
+    const editorRightsChangedDoc = await responseDocument(editorRightsChange)
+    assert.equal(editorRightsChangedDoc.rightsVerified, false)
+    assert.equal(editorRightsChangedDoc.rightsReviewedAt ?? null, null)
+
+    const publisherReverification = await jsonRequest(
+      'PATCH',
+      `media/${publisherMedia.id}`,
+      tokens.get('publisher')!,
+      { rightsVerified: true },
+    )
+    assert.equal(publisherReverification.status, 200, await publisherReverification.clone().text())
+    const reverifiedDoc = await responseDocument(publisherReverification)
+    assert.equal(reverifiedDoc.rightsVerified, true)
+    assert.ok(reverifiedDoc.rightsReviewedAt)
+
     const adminMedia = await uploadMedia(tokens.get('administrator')!, false, spoofedDate)
     assert.equal(adminMedia.rightsVerified, false)
     assert.equal(adminMedia.rightsReviewedAt ?? null, null)
