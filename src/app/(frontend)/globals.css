@@ -198,3 +198,56 @@ a { color: inherit; text-decoration: none; }
   .article-lead { font-size: 17px; }
   .rich-content { font-size: 16px; }
 }
+
+
+.header-actions { display: flex; align-items: center; gap: 18px; }
+.search-form { display: flex; align-items: center; gap: 6px; }
+.search-form input {
+  min-width: 0;
+  width: 190px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--ink);
+  background: rgba(255,255,255,0.72);
+  font: inherit;
+  font-size: 12px;
+}
+.search-form input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search-form button {
+  min-width: 38px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 2px;
+  color: #fff;
+  background: var(--deep);
+  font: inherit;
+  cursor: pointer;
+}
+.search-form-large { max-width: 720px; margin: 28px 0; }
+.search-form-large input { flex: 1; width: 100%; padding: 16px; font-size: 16px; }
+.search-form-large button { min-width: 88px; min-height: 52px; font-size: 14px; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.search-shell { max-width: 920px; }
+.search-page { min-height: 620px; padding: 76px 0 90px; }
+.search-page h1 { margin: 12px 0; font-size: clamp(34px, 5vw, 54px); }
+.search-summary { margin: 26px 0; color: var(--muted); font-size: 14px; }
+.search-results { border-top: 1px solid var(--line); }
+.search-result { padding: 24px 0; border-bottom: 1px solid var(--line); }
+.search-result h2 { margin: 8px 0; font-size: 23px; }
+.search-result p { color: var(--muted); line-height: 1.9; }
+@media (max-width: 720px) {
+  .header-actions { gap: 8px; }
+  .header-note { display: none; }
+  .search-form:not(.search-form-large) input { width: 125px; }
+}
