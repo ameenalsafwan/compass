@@ -543,8 +543,12 @@ test('media rights are enforced through the Payload REST handlers', async () => 
         overrideAccess: true,
       })
       for (const event of events.docs) {
-        await payload
-          .delete({ collection: 'audit-events', id: event.id, overrideAccess: true })
+        await payload.db
+          .deleteOne({
+            collection: 'audit-events',
+            where: { id: { equals: event.id } },
+            returning: false,
+          })
           .catch(() => undefined)
       }
     }
