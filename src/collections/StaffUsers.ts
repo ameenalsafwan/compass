@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { allowRoles, roleOf } from '../access/roles'
+import { recordAuditEvent } from '../lib/audit-event'
 
 export const StaffUsers: CollectionConfig = {
   slug: 'staff-users',
@@ -37,5 +38,42 @@ export const StaffUsers: CollectionConfig = {
       ],
     },
   ],
+  hooks: {
+    afterChange: [
+      async ({ doc, previousDoc, operation, req }) => {
+        if (operation === 'create') {
+          await recordAuditEvent({
+            req,
+            action: 'staff.created',
+            targetCollection: 'staff-users',
+            targetID: doc.id,
+            nextValue: doc.role,
+          })
+        } else if (previousDoc?.role !== doc.role) {
+          await recordAuditEvent({
+            req,
+            action: 'staff.role_changed',
+            targetCollection: 'staff-users',
+            targetID: doc.id,
+            previousValue: previousDoc?.role,
+            nextValue: doc.role,
+          })
+        }
+        return doc
+      },
+    ],
+    afterDelete: [
+      async ({ doc, req }) => {
+        await recordAuditEvent({
+          req,
+          action: 'staff.deleted',
+          targetCollection: 'staff-users',
+          targetID: doc.id,
+          previousValue: doc.role,
+        })
+        return doc
+      },
+    ],
+  },
   timestamps: true,
 }

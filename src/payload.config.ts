@@ -7,6 +7,7 @@ import { buildConfig, type PayloadRequest } from 'payload'
 import { fileURLToPath } from 'url'
 
 import { Articles } from './collections/Articles'
+import { AuditEvents } from './collections/AuditEvents'
 import { Categories } from './collections/Categories'
 import { Media } from './collections/Media'
 import { StaffUsers } from './collections/StaffUsers'
@@ -49,7 +50,7 @@ export default buildConfig({
       baseDir: dirname,
     },
   },
-  collections: [Articles, Categories, Media, StaffUsers],
+  collections: [Articles, AuditEvents, Categories, Media, StaffUsers],
   cors: process.env.NEXT_PUBLIC_SERVER_URL ? [process.env.NEXT_PUBLIC_SERVER_URL] : [],
   csrf: process.env.NEXT_PUBLIC_SERVER_URL ? [process.env.NEXT_PUBLIC_SERVER_URL] : [],
   db: postgresAdapter({
