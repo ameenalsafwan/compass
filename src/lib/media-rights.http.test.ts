@@ -66,6 +66,7 @@ test('media rights are enforced through the Payload REST handlers', async () => 
   const password = `Compass-test-${randomUUID()}-A9!`
   const roles: StaffRole[] = ['administrator', 'editor', 'reviewer', 'publisher']
   const tokens = new Map<StaffRole, string>()
+  const userIDsByRole = new Map<StaffRole, string | number>()
   const mediaIDs: Array<string | number> = []
   const articleIDs: Array<string | number> = []
   const userIDs: Array<string | number> = []
@@ -265,6 +266,7 @@ test('media rights are enforced through the Payload REST handlers', async () => 
         },
       })
       userIDs.push(user.id)
+      userIDsByRole.set(role, user.id)
 
       const login = await invoke('POST', 'staff-users/login', {
         method: 'POST',
@@ -286,6 +288,27 @@ test('media rights are enforced through the Payload REST handlers', async () => 
       'https://example.com/media-license',
     )
     assert.equal(validSourceMedia.sourceUrl, 'https://example.com/media-license')
+
+    const mediaCreatedEvents = await payload.find({
+      collection: 'audit-events',
+      where: {
+        and: [
+          { targetCollection: { equals: 'media' } },
+          { targetID: { equals: String(validSourceMedia.id) } },
+        ],
+      },
+      limit: 10,
+      overrideAccess: true,
+    })
+    const mediaCreatedEvent = mediaCreatedEvents.docs.find(
+      (event) => event.action === 'media.created',
+    )
+    assert.ok(mediaCreatedEvent, 'Expected media.created to be recorded')
+    assert.equal(mediaCreatedEvent.actorID, String(userIDsByRole.get('publisher')))
+    assert.equal(mediaCreatedEvent.actorRole, 'publisher')
+    assert.equal(mediaCreatedEvent.targetID, String(validSourceMedia.id))
+    assert.equal(mediaCreatedEvent.previousValue, undefined)
+    assert.equal(mediaCreatedEvent.nextValue, undefined)
 
     const invalidMediaSourceForm = new FormData()
     const invalidMediaSourceBytes = Uint8Array.from(png)
@@ -500,6 +523,30 @@ test('media rights are enforced through the Payload REST handlers', async () => 
       await payload
         .delete({ collection: 'staff-users', id, overrideAccess: true })
         .catch(() => undefined)
+    }
+
+    const auditTargets = [
+      ...articleIDs.map((id) => ({ collection: 'articles' as const, id })),
+      ...mediaIDs.map((id) => ({ collection: 'media' as const, id })),
+      ...userIDs.map((id) => ({ collection: 'staff-users' as const, id })),
+    ]
+    for (const target of auditTargets) {
+      const events = await payload.find({
+        collection: 'audit-events',
+        where: {
+          and: [
+            { targetCollection: { equals: target.collection } },
+            { targetID: { equals: String(target.id) } },
+          ],
+        },
+        limit: 100,
+        overrideAccess: true,
+      })
+      for (const event of events.docs) {
+        await payload
+          .delete({ collection: 'audit-events', id: event.id, overrideAccess: true })
+          .catch(() => undefined)
+      }
     }
     await payload.destroy()
   }
