@@ -41,7 +41,14 @@ export default async function HomePage() {
             <small>COMPASS</small>
           </span>
         </Link>
-        <span className="header-note">مجلة معرفية متعددة اللغات</span>
+        <div className="header-actions">
+          <span className="header-note">مجلة معرفية متعددة اللغات</span>
+          <form action="/search" method="get" className="search-form">
+            <label className="visually-hidden" htmlFor="header-search">البحث في المكتبة</label>
+            <input id="header-search" type="search" name="q" placeholder="ابحث في المكتبة..." maxLength={100} />
+            <button type="submit" aria-label="بحث">⌕</button>
+          </form>
+        </div>
       </header>
 
       <section className="hero" aria-labelledby="hero-title">
