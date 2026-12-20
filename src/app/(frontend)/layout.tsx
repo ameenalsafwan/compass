@@ -9,6 +9,16 @@ export const metadata: Metadata = {
   },
   description: 'مجلة معرفية متعددة اللغات.',
   metadataBase: new URL(process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'),
+  alternates: { canonical: '/', languages: { ar: '/', en: '/en' } },
+  openGraph: {
+    type: 'website',
+    siteName: 'البوصلة COMPASS',
+    title: 'البوصلة COMPASS',
+    description: 'مجلة معرفية متعددة اللغات.',
+    locale: 'ar_SA',
+    alternateLocale: ['en_US'],
+  },
+  twitter: { card: 'summary', title: 'البوصلة COMPASS', description: 'مجلة معرفية متعددة اللغات.' },
 }
 
 export default function FrontendLayout({ children }: { children: ReactNode }) {
