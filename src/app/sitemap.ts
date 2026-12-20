@@ -11,7 +11,8 @@ type PublishedArticle = {
 export const dynamic = 'force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseURL = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\/$/, '')
+  const configuredURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+  const baseURL = configuredURL.endsWith('/') ? configuredURL.slice(0, -1) : configuredURL
   const payload = await getPayload({ config })
   const result = await payload.find({
     collection: 'articles',
