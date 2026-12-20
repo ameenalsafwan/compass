@@ -7,6 +7,12 @@ type CoverImage = {
   alt?: string | null
 }
 
+type CategoryLink = {
+  id: string | number
+  name: string
+  slug: string
+}
+
 type ArticleCardData = {
   id: string | number
   title: string
@@ -20,16 +26,26 @@ export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
   const payload = await getPayload({ config })
-  const result = await payload.find({
+  const [result, categoryResult] = await Promise.all([
+    payload.find({
     collection: 'articles',
     where: { _status: { equals: 'published' } },
     limit: 12,
     sort: '-publishedAt',
     locale: 'ar',
     depth: 1,
-  })
+    }),
+    payload.find({
+      collection: 'categories',
+      limit: 30,
+      sort: 'name',
+      locale: 'ar',
+      depth: 0,
+    }),
+  ])
 
   const articles = result.docs as ArticleCardData[]
+  const categories = categoryResult.docs as CategoryLink[]
 
   return (
     <main className="site-shell">
@@ -65,6 +81,17 @@ export default async function HomePage() {
           <span>مجاني للجميع</span>
         </div>
       </section>
+
+      {categories.length > 0 ? (
+        <nav className="category-nav" aria-label="تصفح التصنيفات">
+          <span className="category-nav-label">تصفح حسب الموضوع</span>
+          {categories.map((category) => (
+            <Link className="category-chip" href={`/categories/${encodeURIComponent(category.slug)}`} key={category.id}>
+              {category.name}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
 
       <section className="articles-section" aria-labelledby="articles-title">
         <div className="section-heading">
