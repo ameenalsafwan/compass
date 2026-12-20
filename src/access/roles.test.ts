@@ -26,7 +26,9 @@ test('public article reads are constrained to published documents', () => {
     _status: { equals: 'published' },
   })
   assert.equal(publishedOrStaff({ req: { user: { role: 'reviewer' } } } as never), true)
-  assert.equal(publishedOrStaff({ req: { user: { role: 'unknown' } } } as never) instanceof Object, true)
+  assert.deepEqual(publishedOrStaff({ req: { user: { role: 'unknown' } } } as never), {
+    _status: { equals: 'published' },
+  })
 })
 
 test('public media reads are constrained to rights-verified assets', () => {
