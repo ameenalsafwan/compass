@@ -71,6 +71,10 @@ export const Media: CollectionConfig = {
     {
       name: 'rightsReviewedAt',
       type: 'date',
+      access: {
+        create: manageMediaRights,
+        update: manageMediaRights,
+      },
       admin: {
         readOnly: true,
       },
@@ -80,10 +84,20 @@ export const Media: CollectionConfig = {
     beforeChange: [
       async ({ data, originalDoc, req }) => {
         const next = data as Record<string, unknown> | undefined
-        const previous = originalDoc as { id?: string | number; rightsVerified?: boolean } | undefined
+        const previous = originalDoc as {
+          id?: string | number
+          rightsVerified?: boolean
+          rightsReviewedAt?: string | null
+        } | undefined
 
         if (next?.rightsVerified === true && previous?.rightsVerified !== true) {
           next.rightsReviewedAt = new Date().toISOString()
+        } else if (next && Object.hasOwn(next, 'rightsReviewedAt')) {
+          if (previous) {
+            next.rightsReviewedAt = previous.rightsReviewedAt
+          } else {
+            delete next.rightsReviewedAt
+          }
         }
 
         if (next?.rightsVerified === false && previous?.rightsVerified === true && previous.id) {
