@@ -17,7 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const configuredURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
   const baseURL = configuredURL.endsWith('/') ? configuredURL.slice(0, -1) : configuredURL
   const payload = await getPayload({ config })
-  const findAllArticles = async (locale: 'ar' | 'en', fallbackLocale?: boolean) => {
+  const findAllArticles = async (locale: 'ar' | 'en', fallbackLocale?: false) => {
     const documents: PublishedArticle[] = []
     let page = 1
     while (true) {
