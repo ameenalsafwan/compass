@@ -313,3 +313,23 @@ a { color: inherit; text-decoration: none; }
   font-size: 13px;
   line-height: 1.8;
 }
+
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin: 38px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.pagination a {
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  color: var(--deep);
+  background: rgba(255,255,255,0.6);
+}
+.pagination a:hover, .pagination a:focus-visible { border-color: var(--accent); }
+.pagination [aria-disabled="true"] { opacity: 0.45; }
