@@ -28,8 +28,6 @@ export const dynamic = 'force-dynamic'
 
 async function findCategory(slug: string): Promise<CategoryDocument | null> {
   const payload = await getPayload({ config })
-  const englishVersion = await payload.findByID({ collection: 'categories', id: category.id, locale: 'en', fallbackLocale: false, depth: 0 })
-  const englishSlug = typeof englishVersion.slug === 'string' && englishVersion.slug && typeof englishVersion.name === 'string' && englishVersion.name ? englishVersion.slug : null
   const result = await payload.find({
     collection: 'categories',
     where: { slug: { equals: slug } },
@@ -68,6 +66,8 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
   if (!category) notFound()
 
   const payload = await getPayload({ config })
+  const englishVersion = await payload.findByID({ collection: 'categories', id: category.id, locale: 'en', fallbackLocale: false, depth: 0 })
+  const englishSlug = typeof englishVersion.slug === 'string' && englishVersion.slug && typeof englishVersion.name === 'string' && englishVersion.name ? englishVersion.slug : null
   const result = await payload.find({
     collection: 'articles',
     where: {

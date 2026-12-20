@@ -100,6 +100,7 @@ export default async function ArticlePage({ params }: PageProps) {
 
   if (!article) notFound()
 
+  const payload = await getPayload({ config })
   const englishVersion = await payload.findByID({
     collection: 'articles',
     id: article.id,
