@@ -26,7 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     locale: 'ar',
   })
 
-  const articles = result.docs as PublishedArticle[]
+  const articles = result.docs as unknown as PublishedArticle[]
 
   return [
     {
