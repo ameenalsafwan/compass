@@ -52,7 +52,6 @@ test('audit events are created for article changes and protected through REST ac
   const adminEmail = `compass-audit-admin-${suffix}@example.test`
   const editorEmail = `compass-audit-editor-${suffix}@example.test`
   const userIDs: Array<string | number> = []
-  const auditIDs: Array<string | number> = []
   let articleID: string | number | undefined
 
   try {
@@ -94,7 +93,6 @@ test('audit events are created for article changes and protected through REST ac
         (event) => event.action === 'staff.login_succeeded',
       ) as unknown as AuditDocument | undefined
       assert.ok(loginEvent, 'Expected successful staff login to be recorded')
-      auditIDs.push(loginEvent.id)
       assert.equal(loginEvent.actorID, String(user.id))
       assert.equal(loginEvent.targetID, String(user.id))
       assert.equal(loginEvent.actorRole, user.role)
@@ -158,7 +156,6 @@ test('audit events are created for article changes and protected through REST ac
       (event) => event.action === 'article.created',
     ) as unknown as AuditDocument | undefined
     assert.ok(createdEvent, 'Expected article.created to be recorded')
-    auditIDs.push(createdEvent.id)
     assert.equal(createdEvent.actorID, String(admin.id))
     assert.equal(createdEvent.actorRole, 'administrator')
     assert.equal(createdEvent.targetID, String(articleID))
@@ -243,24 +240,41 @@ test('audit events are created for article changes and protected through REST ac
       (event) => event.action === 'staff.logout',
     ) as unknown as AuditDocument | undefined
     assert.ok(logoutEvent, 'Expected staff logout to be recorded')
-    auditIDs.push(logoutEvent.id)
     assert.equal(logoutEvent.actorID, String(admin.id))
     assert.equal(logoutEvent.actorRole, 'administrator')
   } finally {
     if (articleID !== undefined) {
       await payload.delete({ collection: 'articles', id: articleID, overrideAccess: true }).catch(() => undefined)
     }
-    for (const id of auditIDs) {
-      await payload.db
-        .deleteOne({
-          collection: 'audit-events',
-          where: { id: { equals: id } },
-          returning: false,
-        })
-        .catch(() => undefined)
-    }
     for (const id of userIDs) {
       await payload.delete({ collection: 'staff-users', id, overrideAccess: true }).catch(() => undefined)
+    }
+
+    const auditTargets = [
+      ...(articleID !== undefined ? [{ collection: 'articles' as const, id: articleID }] : []),
+      ...userIDs.map((id) => ({ collection: 'staff-users' as const, id })),
+    ]
+    for (const target of auditTargets) {
+      const events = await payload.find({
+        collection: 'audit-events',
+        where: {
+          and: [
+            { targetCollection: { equals: target.collection } },
+            { targetID: { equals: String(target.id) } },
+          ],
+        },
+        limit: 100,
+        overrideAccess: true,
+      })
+      for (const event of events.docs) {
+        await payload.db
+          .deleteOne({
+            collection: 'audit-events',
+            where: { id: { equals: event.id } },
+            returning: false,
+          })
+          .catch(() => undefined)
+      }
     }
     await payload.destroy()
   }
