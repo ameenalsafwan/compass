@@ -102,6 +102,17 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 </div>
               </div>
             )}
+            {result.totalPages > 1 ? (
+              <nav className="pagination" aria-label="صفحات نتائج البحث">
+                {result.hasPrevPage ? (
+                  <Link href={`/search?q=${encodeURIComponent(query)}&page=${result.prevPage}`}>السابقة</Link>
+                ) : <span aria-disabled="true">السابقة</span>}
+                <span>صفحة {result.page} من {result.totalPages}</span>
+                {result.hasNextPage ? (
+                  <Link href={`/search?q=${encodeURIComponent(query)}&page=${result.nextPage}`}>التالية</Link>
+                ) : <span aria-disabled="true">التالية</span>}
+              </nav>
+            ) : null}
           </>
         ) : (
           <p className="search-summary">أدخل عبارة للبحث في المقالات المنشورة.</p>
