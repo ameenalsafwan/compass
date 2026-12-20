@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import test from 'node:test'
+import { REST_DELETE, REST_GET, REST_PATCH, REST_POST, REST_PUT } from '@payloadcms/next/routes'
+import { getPayload } from 'payload'
+import config from '../payload.config'
+
+const handlers = {
+  DELETE: REST_DELETE(config),
+  GET: REST_GET(config),
+  PATCH: REST_PATCH(config),
+  POST: REST_POST(config),
+  PUT: REST_PUT(config),
+}
+
+type Method = keyof typeof handlers
+type StaffRole = 'administrator' | 'editor' | 'reviewer' | 'publisher'
+type Document = {
+  id: string | number
+  rightsVerified?: boolean
+  rightsReviewedAt?: string | null
+}
+type APIResult = {
+  doc?: Document
+  id?: string | number
+  token?: string
+  rightsVerified?: boolean
+  rightsReviewedAt?: string | null
+}
+
+const invoke = (
+  method: Method,
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> => {
+  const request = new Request(`http://localhost:3000/api/${path}`, init)
+  return handlers[method](request, {
+    params: Promise.resolve({ slug: path.split('?')[0].split('/').filter(Boolean) }),
+  })
+}
+
+const jsonRequest = (method: Method, path: string, token: string, data: unknown) =>
+  invoke(method, path, {
+    method,
+    headers: {
+      authorization: `JWT ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(data),
+  })
+
+const responseDocument = async (response: Response): Promise<Document> => {
+  const body = (await response.json()) as APIResult
+  return body.doc ?? body as Document
+}
+
+test('media rights are enforced through the Payload REST handlers', async () => {
+  const payload = await getPayload({ config })
+  const suffix = randomUUID()
+  const password = `Compass-test-${randomUUID()}-A9!`
+  const roles: StaffRole[] = ['administrator', 'editor', 'reviewer', 'publisher']
+  const tokens = new Map<StaffRole, string>()
+  const mediaIDs: Array<string | number> = []
+  const userIDs: Array<string | number> = []
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  )
+
+  const uploadMedia = async (
+    token: string,
+    rightsVerified: boolean,
+    rightsReviewedAt?: string,
+  ): Promise<Document> => {
+    const form = new FormData()
+    form.append('file', new File([png], 'rights-test.png', { type: 'image/png' }))
+    form.append(
+      '_payload',
+      JSON.stringify({
+        rightsHolder: 'Compass integration test',
+        licenseName: 'Test license',
+        licenseEvidence: 'Synthetic fixture for automated REST testing',
+        rightsVerified,
+        ...(rightsReviewedAt ? { rightsReviewedAt } : {}),
+      }),
+    )
+
+    const response = await invoke('POST', 'media', {
+      method: 'POST',
+      headers: { authorization: `JWT ${token}` },
+      body: form,
+    })
+    assert.equal(response.status, 201, await response.clone().text())
+    const doc = await responseDocument(response)
+    mediaIDs.push(doc.id)
+    return doc
+  }
+
+  try {
+    for (const role of roles) {
+      const email = `compass-${role}-${suffix}@example.test`
+      const user = await payload.create({
+        collection: 'staff-users',
+        overrideAccess: true,
+        data: {
+          name: `Compass ${role}`,
+          email,
+          password,
+          role,
+        },
+      })
+      userIDs.push(user.id)
+
+      const login = await invoke('POST', 'staff-users/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+      assert.equal(login.status, 200, await login.clone().text())
+      const loginBody = (await login.json()) as APIResult
+      assert.ok(loginBody.token, `Expected a JWT for the ${role} account`)
+      tokens.set(role, loginBody.token)
+    }
+
+    const spoofedDate = '2001-01-01T00:00:00.000Z'
+    const editorMedia = await uploadMedia(tokens.get('editor')!, true, spoofedDate)
+    assert.equal(editorMedia.rightsVerified, false)
+    assert.equal(editorMedia.rightsReviewedAt ?? null, null)
+
+    const editorUpdate = await jsonRequest(
+      'PATCH',
+      `media/${editorMedia.id}`,
+      tokens.get('editor')!,
+      { rightsVerified: true },
+    )
+    assert.equal(editorUpdate.status, 200, await editorUpdate.clone().text())
+    const editorUpdatedDoc = await responseDocument(editorUpdate)
+    assert.equal(editorUpdatedDoc.rightsVerified, false)
+
+    const publisherMedia = await uploadMedia(tokens.get('publisher')!, true, spoofedDate)
+    assert.equal(publisherMedia.rightsVerified, true)
+    assert.ok(publisherMedia.rightsReviewedAt)
+    assert.notEqual(publisherMedia.rightsReviewedAt, spoofedDate)
+
+    const originalReviewDate = publisherMedia.rightsReviewedAt
+    const publisherTimestampUpdate = await jsonRequest(
+      'PATCH',
+      `media/${publisherMedia.id}`,
+      tokens.get('publisher')!,
+      { rightsReviewedAt: spoofedDate },
+    )
+    assert.equal(
+      publisherTimestampUpdate.status,
+      200,
+      await publisherTimestampUpdate.clone().text(),
+    )
+    const timestampProtectedDoc = await responseDocument(publisherTimestampUpdate)
+    assert.equal(timestampProtectedDoc.rightsReviewedAt, originalReviewDate)
+
+    const adminMedia = await uploadMedia(tokens.get('administrator')!, false, spoofedDate)
+    assert.equal(adminMedia.rightsVerified, false)
+    assert.equal(adminMedia.rightsReviewedAt ?? null, null)
+
+    const anonymousUnverifiedRead = await invoke('GET', `media/${editorMedia.id}`)
+    assert.notEqual(anonymousUnverifiedRead.status, 200)
+
+    const anonymousVerifiedRead = await invoke('GET', `media/${publisherMedia.id}`)
+    assert.equal(anonymousVerifiedRead.status, 200)
+  } finally {
+    for (const id of mediaIDs) {
+      await payload.delete({ collection: 'media', id, overrideAccess: true }).catch(() => undefined)
+    }
+    for (const id of userIDs) {
+      await payload
+        .delete({ collection: 'staff-users', id, overrideAccess: true })
+        .catch(() => undefined)
+    }
+    await payload.destroy()
+  }
+})
