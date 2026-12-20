@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { hasPublishedArticleUsingMedia } from '../lib/published-media-usage'
+import { toSafeHttpUrl } from '../lib/external-url'
 import { allowRoles, manageMediaRights, roleOf, verifiedMediaOrStaff } from '../access/roles'
 
 export const Media: CollectionConfig = {
@@ -31,6 +32,10 @@ export const Media: CollectionConfig = {
       name: 'sourceUrl',
       type: 'text',
       label: 'Original source URL',
+      validate: (value: unknown) => {
+        if (value === undefined || value === null || value === '') return true
+        return toSafeHttpUrl(value) ? true : 'Source URL must be an absolute HTTP or HTTPS URL.'
+      },
     },
     {
       name: 'rightsHolder',
