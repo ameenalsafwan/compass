@@ -82,7 +82,8 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     rightsReviewedAt?: string,
   ): Promise<Document> => {
     const form = new FormData()
-    form.append('file', new File([png], 'rights-test.png', { type: 'image/png' }))
+    const pngBytes = Uint8Array.from(png)
+    form.append('file', new File([pngBytes.buffer as ArrayBuffer], 'rights-test.png', { type: 'image/png' }))
     form.append(
       '_payload',
       JSON.stringify({
