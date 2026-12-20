@@ -12,7 +12,7 @@
     "generate:importmap": "payload generate:importmap",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "payload": "payload",
-    "test": "tsx --test src/lib/article-search-text.test.ts"
+    "test": "node --import tsx --test src/lib/article-search-text.test.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.97.0",
