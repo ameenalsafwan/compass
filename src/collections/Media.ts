@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { hasPublishedArticleUsingMedia } from '../lib/published-media-usage'
 import { toSafeHttpUrl } from '../lib/external-url'
 import { allowRoles, manageMediaRights, roleOf, verifiedMediaOrStaff } from '../access/roles'
+import { recordAuditEvent } from '../lib/audit-event'
 
 const rightsMetadataFields = [
   'sourceUrl',
@@ -154,6 +155,37 @@ export const Media: CollectionConfig = {
         return data
       },
     ],
+    afterChange: [
+      async ({ doc, previousDoc, operation, req }) => {
+        if (operation === 'create') return doc
+
+        const rightsFieldsChanged = rightsMetadataFields.some(
+          (field) =>
+            JSON.stringify(doc[field] ?? null) !==
+            JSON.stringify(previousDoc?.[field] ?? null),
+        )
+        if (rightsFieldsChanged) {
+          await recordAuditEvent({
+            req,
+            action: 'media.rights_metadata_changed',
+            targetCollection: 'media',
+            targetID: doc.id,
+          })
+        }
+
+        if (previousDoc?.rightsVerified !== doc.rightsVerified) {
+          await recordAuditEvent({
+            req,
+            action: doc.rightsVerified ? 'media.rights_verified' : 'media.rights_revoked',
+            targetCollection: 'media',
+            targetID: doc.id,
+            previousValue: String(previousDoc?.rightsVerified ?? false),
+            nextValue: String(doc.rightsVerified ?? false),
+          })
+        }
+        return doc
+      },
+    ],
     beforeDelete: [
       async ({ id, req }) => {
         const isUsedByPublishedArticle = await hasPublishedArticleUsingMedia(
@@ -164,6 +196,17 @@ export const Media: CollectionConfig = {
         if (isUsedByPublishedArticle) {
           throw new Error('Replace or unpublish published articles before deleting this media.')
         }
+      },
+    ],
+    afterDelete: [
+      async ({ doc, req }) => {
+        await recordAuditEvent({
+          req,
+          action: 'media.deleted',
+          targetCollection: 'media',
+          targetID: doc.id,
+        })
+        return doc
       },
     ],
   },
