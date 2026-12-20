@@ -207,6 +207,26 @@ test('audit events are created for article changes and protected through REST ac
     })
     assert.equal(deleteAttempt.status, 403, await deleteAttempt.clone().text())
 
+    await assert.rejects(
+      () =>
+        payload.update({
+          collection: 'audit-events',
+          id: createdEvent.id,
+          data: { nextValue: 'tampered' },
+          overrideAccess: true,
+        }),
+      /Audit events are immutable and cannot be updated/,
+    )
+    await assert.rejects(
+      () =>
+        payload.delete({
+          collection: 'audit-events',
+          id: createdEvent.id,
+          overrideAccess: true,
+        }),
+      /Audit events are immutable and cannot be deleted/,
+    )
+
     const logoutResponse = await invoke('POST', 'staff-users/logout', {
       method: 'POST',
       headers: { authorization: `JWT ${adminToken}` },
@@ -231,7 +251,13 @@ test('audit events are created for article changes and protected through REST ac
       await payload.delete({ collection: 'articles', id: articleID, overrideAccess: true }).catch(() => undefined)
     }
     for (const id of auditIDs) {
-      await payload.delete({ collection: 'audit-events', id, overrideAccess: true }).catch(() => undefined)
+      await payload.db
+        .deleteOne({
+          collection: 'audit-events',
+          where: { id: { equals: id } },
+          returning: false,
+        })
+        .catch(() => undefined)
     }
     for (const id of userIDs) {
       await payload.delete({ collection: 'staff-users', id, overrideAccess: true }).catch(() => undefined)
