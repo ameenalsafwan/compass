@@ -157,7 +157,15 @@ export const Media: CollectionConfig = {
     ],
     afterChange: [
       async ({ doc, previousDoc, operation, req }) => {
-        if (operation === 'create') return doc
+        if (operation === 'create') {
+          await recordAuditEvent({
+            req,
+            action: 'media.created',
+            targetCollection: 'media',
+            targetID: doc.id,
+          })
+          return doc
+        }
 
         const rightsFieldsChanged = rightsMetadataFields.some(
           (field) =>
