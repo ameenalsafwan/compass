@@ -83,6 +83,23 @@ test('audit events are created for article changes and protected through REST ac
     const adminToken = await login(adminEmail, password)
     const editorToken = await login(editorEmail, password)
 
+    for (const user of [admin, editor]) {
+      const loginEvents = await payload.find({
+        collection: 'audit-events',
+        where: { targetID: { equals: String(user.id) } },
+        limit: 10,
+        overrideAccess: true,
+      })
+      const loginEvent = loginEvents.docs.find(
+        (event) => event.action === 'staff.login_succeeded',
+      ) as unknown as AuditDocument | undefined
+      assert.ok(loginEvent, 'Expected successful staff login to be recorded')
+      auditIDs.push(loginEvent.id)
+      assert.equal(loginEvent.actorID, String(user.id))
+      assert.equal(loginEvent.targetID, String(user.id))
+      assert.equal(loginEvent.actorRole, user.role)
+    }
+
     const content = {
       root: {
         type: 'root',
@@ -189,6 +206,26 @@ test('audit events are created for article changes and protected through REST ac
       headers: { authorization: `JWT ${adminToken}` },
     })
     assert.equal(deleteAttempt.status, 403, await deleteAttempt.clone().text())
+
+    const logoutResponse = await invoke('POST', 'staff-users/logout', {
+      method: 'POST',
+      headers: { authorization: `JWT ${adminToken}` },
+    })
+    assert.equal(logoutResponse.status, 200, await logoutResponse.clone().text())
+
+    const logoutEvents = await payload.find({
+      collection: 'audit-events',
+      where: { targetID: { equals: String(admin.id) } },
+      limit: 10,
+      overrideAccess: true,
+    })
+    const logoutEvent = logoutEvents.docs.find(
+      (event) => event.action === 'staff.logout',
+    ) as unknown as AuditDocument | undefined
+    assert.ok(logoutEvent, 'Expected staff logout to be recorded')
+    auditIDs.push(logoutEvent.id)
+    assert.equal(logoutEvent.actorID, String(admin.id))
+    assert.equal(logoutEvent.actorRole, 'administrator')
   } finally {
     if (articleID !== undefined) {
       await payload.delete({ collection: 'articles', id: articleID, overrideAccess: true }).catch(() => undefined)
