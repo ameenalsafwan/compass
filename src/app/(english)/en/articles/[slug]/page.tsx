@@ -1,0 +1,92 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { RichText } from '@payloadcms/richtext-lexical/react'
+import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical'
+import { getPayload } from 'payload'
+import config from '@payload-config'
+
+type Article = {
+  title: string
+  slug: string
+  summary?: string | null
+  content?: SerializedEditorState | null
+  publishedAt?: string | null
+  updatedAt?: string | null
+  coverImage?: { url?: string | null; alt?: string | null } | string | number | null
+  seo?: { title?: string | null; description?: string | null }
+}
+type Props = { params: Promise<{ slug: string }> }
+
+export const dynamic = 'force-dynamic'
+
+async function findArticle(slug: string): Promise<Article | null> {
+  const payload = await getPayload({ config })
+  const result = await payload.find({
+    collection: 'articles',
+    where: { and: [{ slug: { equals: slug } }, { _status: { equals: 'published' } }] },
+    limit: 1,
+    locale: 'en',
+    fallbackLocale: false,
+    depth: 1,
+  })
+  return (result.docs[0] as unknown as Article | undefined) ?? null
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params
+  const article = await findArticle(slug)
+  if (!article) return { title: 'Article not found' }
+  const title = article.seo?.title || article.title
+  const description = article.seo?.description || article.summary || undefined
+  const base = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\/$/, '')
+  const canonical = `${base}/en/articles/${encodeURIComponent(article.slug)}`
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: { title, description, type: 'article', url: canonical },
+  }
+}
+
+export default async function EnglishArticlePage({ params }: Props) {
+  const { slug } = await params
+  const article = await findArticle(slug)
+  if (!article) notFound()
+  const image = typeof article.coverImage === 'object' && article.coverImage !== null ? article.coverImage : null
+  const base = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\/$/, '')
+  const canonical = `${base}/en/articles/${encodeURIComponent(article.slug)}`
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    inLanguage: 'en',
+    headline: article.title,
+    description: article.seo?.description || article.summary || undefined,
+    datePublished: article.publishedAt || undefined,
+    dateModified: article.updatedAt || article.publishedAt || undefined,
+    image: image?.url ? [image.url] : undefined,
+    mainEntityOfPage: canonical,
+    publisher: { '@type': 'Organization', name: 'COMPASS' },
+  }
+
+  return (
+    <main className="site-shell article-shell" lang="en" dir="ltr">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
+      <header className="site-header">
+        <Link className="brand" href="/en"><span className="brand-mark">C</span><span><strong>COMPASS</strong><small>KNOWLEDGE MAGAZINE</small></span></Link>
+        <div className="header-actions"><Link className="back-link" href="/en">Back to library</Link><Link className="back-link" href="/">العربية</Link></div>
+      </header>
+      <article className="article-page">
+        <header className="article-header">
+          <p className="eyebrow">From the COMPASS library</p>
+          <h1>{article.title}</h1>
+          {article.summary ? <p className="article-lead">{article.summary}</p> : null}
+          {article.publishedAt ? <time className="article-date" dateTime={article.publishedAt}>{new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(new Date(article.publishedAt))}</time> : null}
+        </header>
+        {image?.url ? <figure className="article-cover"><img src={image.url} alt={image.alt || article.title} /></figure> : null}
+        {article.content ? <div className="rich-content"><RichText data={article.content} /></div> : null}
+      </article>
+      <footer className="site-footer"><span>COMPASS</span><Link href="/en">Back to library</Link></footer>
+    </main>
+  )
+}
