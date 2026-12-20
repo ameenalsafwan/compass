@@ -103,7 +103,7 @@ Production validation also requires `CRON_SECRET` to be a unique non-placeholder
 ### Automated repository secret scanning
 
 - `.github/workflows/secret-scan.yml` runs Gitleaks on pull requests targeting `main`, pushes to `main`, a daily schedule, and manual dispatch.
-- The workflow checks out the full Git history (`fetch-depth: 0`) so it can detect secrets in prior commits, not only the current working tree.
+- Pull-request and push events scan the commits introduced by that event. The daily scheduled and manual runs use the full Git history, providing periodic historical coverage; `fetch-depth: 0` ensures those runs have the complete commit graph.
 - The Gitleaks Action is pinned to the reviewed commit `e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e`; the checkout action is pinned to its verified commit SHA.
 - The repository owner is currently a GitHub personal account, for which the official Gitleaks Action documentation says a license key is not required. If repository ownership changes to an organization, re-check licensing before relying on the workflow.
 - A detected credential must be treated as compromised: revoke/rotate it first, then assess history cleanup. Removing a value from the latest commit does not make an exposed credential safe.
