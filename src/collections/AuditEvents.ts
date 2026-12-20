@@ -48,6 +48,7 @@ export const AuditEvents: CollectionConfig = {
         { label: 'Staff account deleted', value: 'staff.deleted' },
         { label: 'Staff login succeeded', value: 'staff.login_succeeded' },
         { label: 'Staff logged out', value: 'staff.logout' },
+        { label: 'Media created', value: 'media.created' },
         { label: 'Media rights metadata changed', value: 'media.rights_metadata_changed' },
         { label: 'Media rights verified', value: 'media.rights_verified' },
         { label: 'Media rights verification revoked', value: 'media.rights_revoked' },
