@@ -178,13 +178,13 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     assert.ok(publisherMedia.filename, 'Expected the uploaded media to have a stored filename')
     const originalFile = await invoke('GET', `media/file/${publisherMedia.filename}`)
     assert.equal(originalFile.status, 200, await originalFile.clone().text())
-    assert.match(originalFile.headers.get('content-type') ?? '', /^image\\//)
+    assert.match(originalFile.headers.get('content-type') ?? '', /^image\//)
 
     const cardFilename = publisherMedia.sizes?.card?.filename
     assert.ok(cardFilename, 'Expected sharp to generate the configured card image size')
     const cardFile = await invoke('GET', `media/file/${cardFilename}`)
     assert.equal(cardFile.status, 200, await cardFile.clone().text())
-    assert.match(cardFile.headers.get('content-type') ?? '', /^image\\//)
+    assert.match(cardFile.headers.get('content-type') ?? '', /^image\//)
 
     const anonymousUnverifiedRead = await invoke('GET', `media/${editorMedia.id}`)
     assert.notEqual(anonymousUnverifiedRead.status, 200)
