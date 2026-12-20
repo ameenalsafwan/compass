@@ -60,7 +60,8 @@ export default buildConfig({
   jobs: {
     access: {
       run: ({ req }: { req: PayloadRequest }): boolean => {
-        if (roleOf(req.user)) return true
+        const role = roleOf(req.user)
+        if (role === 'administrator' || role === 'publisher') return true
         const secret = process.env.CRON_SECRET
         return Boolean(secret && req.headers.get('authorization') === `Bearer ${secret}`)
       },
