@@ -44,6 +44,7 @@
 | [المخطط المعماري](docs/ARCHITECTURE_BLUEPRINT.md) | المكونات والبيانات والتدفقات |
 | [القرارات التقنية](docs/TECHNICAL_DECISIONS.md) | أساس البناء التقني |
 | [سجل مهام التنفيذ](docs/IMPLEMENTATION_BACKLOG.md) | مهام التنفيذ ومعايير القبول |
+| [سياسة التنفيذ](docs/EXECUTION_POLICY.md) | تعليمات المالك الدائمة وطريقة مواصلة العمل والتحقق |
 | [حالة التنفيذ](docs/EXECUTION_STATUS.md) | ما أُنجز وما تبقى |
 
 ## حالة البناء

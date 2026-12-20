@@ -5,6 +5,7 @@ import { RichText } from '@payloadcms/richtext-lexical/react'
 import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical'
 import { getPayload } from 'payload'
 import config from '@payload-config'
+import { getPublishedTranslationSlug } from '@/lib/article-locales'
 
 type Article = {
   id: string | number
@@ -48,9 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     fallbackLocale: false,
     depth: 0,
   })
-  const arabicSlug = typeof arabicVersion.slug === 'string' && arabicVersion.slug && typeof arabicVersion.title === 'string' && arabicVersion.title
-    ? arabicVersion.slug
-    : null
+  const arabicSlug = getPublishedTranslationSlug(arabicVersion)
   const base = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\/$/, '')
   const canonical = `${base}/en/articles/${encodeURIComponent(article.slug)}`
   return {
@@ -73,9 +72,7 @@ export default async function EnglishArticlePage({ params }: Props) {
     fallbackLocale: false,
     depth: 0,
   })
-  const arabicSlug = typeof arabicVersion.slug === 'string' && arabicVersion.slug && typeof arabicVersion.title === 'string' && arabicVersion.title
-    ? arabicVersion.slug
-    : null
+  const arabicSlug = getPublishedTranslationSlug(arabicVersion)
   const image = typeof article.coverImage === 'object' && article.coverImage !== null ? article.coverImage : null
   const base = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\/$/, '')
   const canonical = `${base}/en/articles/${encodeURIComponent(article.slug)}`

@@ -5,6 +5,7 @@ import { RichText } from '@payloadcms/richtext-lexical/react'
 import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical'
 import { getPayload } from 'payload'
 import config from '@payload-config'
+import { getPublishedTranslationSlug } from '@/lib/article-locales'
 
 type CategoryReference = string | number | { id: string | number }
 
@@ -74,9 +75,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     fallbackLocale: false,
     depth: 0,
   })
-  const englishSlug = typeof englishVersion.slug === 'string' && englishVersion.slug && typeof englishVersion.title === 'string' && englishVersion.title
-    ? englishVersion.slug
-    : null
+  const englishSlug = getPublishedTranslationSlug(englishVersion)
   const configuredURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
   const baseURL = configuredURL.endsWith('/') ? configuredURL.slice(0, -1) : configuredURL
   const canonical = `${baseURL}/articles/${encodeURIComponent(article.slug)}`
@@ -108,9 +107,7 @@ export default async function ArticlePage({ params }: PageProps) {
     fallbackLocale: false,
     depth: 0,
   })
-  const englishSlug = typeof englishVersion.slug === 'string' && englishVersion.slug && typeof englishVersion.title === 'string' && englishVersion.title
-    ? englishVersion.slug
-    : null
+  const englishSlug = getPublishedTranslationSlug(englishVersion)
 
   const categoryIDs = (article.categories || [])
     .map((category) =>
