@@ -2,6 +2,7 @@ import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { s3Storage } from '@payloadcms/storage-s3'
 import path from 'path'
+import sharp from 'sharp'
 import { buildConfig, type PayloadRequest } from 'payload'
 import { fileURLToPath } from 'url'
 
@@ -75,6 +76,7 @@ export default buildConfig({
   },
   plugins: storagePlugins,
   secret: process.env.PAYLOAD_SECRET || '',
+  sharp,
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
