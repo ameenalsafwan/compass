@@ -25,6 +25,7 @@ The repository does not currently select a hosting platform, secret manager, dep
 | `DATABASE_URL` | PostgreSQL connection string used by the Payload adapter | Secret. Unique database/user per environment; least-privilege database role; never expose to client code or logs. |
 | `PAYLOAD_SECRET` | Payload application secret | High-impact secret. Generate independently per environment, store outside Git, and plan controlled rotation with session/token impact assessed. |
 | `NEXT_PUBLIC_SERVER_URL` | Public application origin; configures Payload CORS/CSRF allowlists | Public configuration, not a secret. Must be the exact canonical origin for each environment; do not put credentials or tokens in it. |
+| `NODE_ENV` | Runtime/build environment indicator used by `next.config.ts` to enable HSTS only when the value is `production` | Platform-managed configuration, not a secret. Set through the supported Node/Next deployment mode; do not use it to carry credentials or assume it provides environment isolation by itself. |
 | `CRON_SECRET` | Bearer credential accepted by the Payload jobs access check when the caller is not an administrator or publisher | Secret. Generate independently per environment, restrict callers, transmit only over TLS, redact authorization headers, and rotate deliberately. |
 | `BOOTSTRAP_ADMIN_EMAIL` | Email for the first administrator created by `scripts/bootstrap-admin.ts` | Sensitive operational identity data. Supply only for the controlled bootstrap operation; do not bake into images or retain unnecessarily. |
 | `BOOTSTRAP_ADMIN_PASSWORD` | Password for the first administrator created by the bootstrap script | High-impact, temporary secret. Generate uniquely, inject only for the one-time operation, never log or commit, and replace/reset through the approved account lifecycle immediately after provisioning. |
@@ -103,3 +104,4 @@ The repository does not establish the hosting provider, secret manager, identity
 | Date | Change |
 |---|---|
 | 2026-12-20 | Added source-verified environment-variable inventory, environment separation requirements, bootstrap handling, and production deployment gate. |
+| 2026-12-20 | Included the runtime-managed `NODE_ENV` value after repository-wide source search. |
