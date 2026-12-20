@@ -1,0 +1,107 @@
+# Environment and secret lifecycle — COMPASS
+
+- Status: implementation inventory and operating requirements; not a deployment-specific secret-manager design.
+- Date: 2026-12-20.
+- Scope: variables currently read by the application, Docker Compose, and the initial administrator bootstrap script.
+- Related work: issue #33; `.env.example`; `docker-compose.yml`; `src/payload.config.ts`; `scripts/bootstrap-admin.ts`.
+
+## 1. Environment separation
+
+COMPASS must use independent configuration and credentials for development, automated tests, staging, and production.
+
+| Environment | Data and credentials | Required handling |
+|---|---|---|
+| Development | Local-only database, local Payload secret, disposable staff credentials, optional local media storage | Values may be documented as clearly marked local placeholders. Never reuse them outside a developer workstation. |
+| Automated tests | Dedicated disposable PostgreSQL database and unique test-only credentials | Must not connect to development, staging, or production data. Test accounts and generated records must be cleaned up. |
+| Staging | Isolated database, storage namespace, Payload secret, Cron credential, and staff accounts | Must not reuse production credentials or production data unless a separately approved, minimized, sanitized copy process exists. |
+| Production | Production database, Payload secret, Cron credential, bootstrap credential only when provisioning, and storage credentials if S3-compatible storage is enabled | Inject secrets at runtime from an approved secret-management mechanism. No secret values belong in Git, build artifacts, client bundles, logs, or support tickets. |
+
+The repository does not currently select a hosting platform, secret manager, deployment topology, or production environment. Those remain explicit deployment decisions; this document does not choose them.
+
+## 2. Current environment-variable inventory
+
+| Variable | Current use | Sensitivity and handling |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL connection string used by the Payload adapter | Secret. Unique database/user per environment; least-privilege database role; never expose to client code or logs. |
+| `PAYLOAD_SECRET` | Payload application secret | High-impact secret. Generate independently per environment, store outside Git, and plan controlled rotation with session/token impact assessed. |
+| `NEXT_PUBLIC_SERVER_URL` | Public application origin; configures Payload CORS/CSRF allowlists | Public configuration, not a secret. Must be the exact canonical origin for each environment; do not put credentials or tokens in it. |
+| `NODE_ENV` | Runtime/build environment indicator used by `next.config.ts` to enable HSTS only when the value is `production` | Platform-managed configuration, not a secret. Set through the supported Node/Next deployment mode; do not use it to carry credentials or assume it provides environment isolation by itself. |
+| `CRON_SECRET` | Bearer credential accepted by the Payload jobs access check when the caller is not an administrator or publisher | Secret. Generate independently per environment, restrict callers, transmit only over TLS, redact authorization headers, and rotate deliberately. |
+| `BOOTSTRAP_ADMIN_EMAIL` | Email for the first administrator created by `scripts/bootstrap-admin.ts` | Sensitive operational identity data. Supply only for the controlled bootstrap operation; do not bake into images or retain unnecessarily. |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Password for the first administrator created by the bootstrap script | High-impact, temporary secret. Generate uniquely, inject only for the one-time operation, never log or commit, and replace/reset through the approved account lifecycle immediately after provisioning. |
+| `POSTGRES_DB` | Docker Compose initialization database name | Configuration, not normally secret. Use environment-specific values. |
+| `POSTGRES_USER` | Docker Compose initialization database user | Sensitive identifier. Use a dedicated least-privilege user per environment; avoid sharing with other applications. |
+| `POSTGRES_PASSWORD` | Docker Compose initialization database password | Secret. The Compose fallback is explicitly local-development-only and must never be used in staging or production. |
+| `S3_BUCKET` | Enables the S3 storage plugin when all required S3 settings are present | Configuration. Use a separate bucket or isolated namespace per environment and restrict public access by default. |
+| `S3_REGION` | S3-compatible storage region | Configuration. Set to the actual selected provider region; provider is not selected by this repository. |
+| `S3_ENDPOINT` | Optional custom S3-compatible endpoint; also enables path-style addressing | Configuration. Set only for the selected provider and verify TLS and endpoint ownership. |
+| `S3_ACCESS_KEY_ID` | S3-compatible storage credential identifier | Secret-adjacent credential material. Use a narrowly scoped service identity, separate per environment. |
+| `S3_SECRET_ACCESS_KEY` | S3-compatible storage credential secret | High-impact secret. Store outside Git, restrict to required bucket operations, and rotate with a tested cutover. |
+
+Do not prefix secret variables with `NEXT_PUBLIC_`. Next.js public-prefixed variables are intended for browser exposure and must contain public values only.
+
+## 3. Current behavior and limitations verified in source
+
+- `.env.example` contains local PostgreSQL defaults and placeholders; its header explicitly says not to reuse those values in production.
+- `.gitignore` ignores `.env` and `.env.*`, while explicitly allowing `.env.example`.
+- Docker Compose binds the PostgreSQL port to loopback (127.0.0.1). Its default database password is `compass_dev_only`; this is a local convenience, not an acceptable deployed credential.
+- The Payload PostgreSQL adapter reads `DATABASE_URL`; the current code falls back to an empty string when it is absent. This fallback is not a production readiness check.
+- The Payload config reads `PAYLOAD_SECRET` and currently falls back to an empty string when absent. Production startup must not rely on that fallback.
+- The optional S3 plugin is enabled only when bucket, region, access key ID, and secret access key are all present. A custom endpoint is optional.
+- The job access check allows administrator/publisher roles or an exact `Authorization: Bearer <CRON_SECRET>` match. The secret must be protected and the endpoint must be reachable only through the intended operational path.
+- The bootstrap script refuses to create another initial administrator when any staff user already exists. It reads the initial email/password from environment variables and does not print their values.
+- The bootstrap script is a provisioning utility, not a recurring account-management mechanism. Its execution environment and credentials still require operational controls.
+
+## 4. Required lifecycle
+
+### Provisioning
+
+1. Create isolated resources and identities for the target environment.
+2. Generate cryptographically random, independent values for Payload, Cron, database, storage, and bootstrap credentials as applicable.
+3. Store secrets in the approved runtime secret store or deployment platform's protected secret facility; grant access only to the services and operators that need them.
+4. Confirm production configuration contains no development defaults, placeholders, empty required secrets, or shared credentials.
+5. Provision the first administrator through a controlled, audited operation. Do not include bootstrap credentials in container images, source control, CI artifacts, or routine application runtime configuration.
+6. Remove the bootstrap credential from the provisioning environment after use and rotate/reset the initial administrator credential according to the approved identity process.
+
+### Rotation and revocation
+
+- Maintain an inventory of secret owner, purpose, environment, consumers, creation date, last rotation, and revocation procedure. Do not record secret values in the inventory.
+- Rotate credentials after suspected exposure, operator departure where access may persist, privilege changes, or provider/security requirements.
+- Rotate database and storage credentials with a tested overlap/cutover procedure to avoid unplanned downtime.
+- Treat Payload secret rotation as a potentially session- and token-invalidating change; verify the exact Payload version's behavior and plan reauthentication.
+- Rotate Cron credentials by updating the caller and application configuration in a coordinated window; reject the old value after cutover.
+- Revoke unused credentials and remove obsolete secret copies from CI, deployment settings, local files, and operator devices.
+
+### Access and audit
+
+- Use separate identities for humans, application runtime, CI, database access, storage, and scheduled jobs.
+- Prefer short-lived credentials where the selected platform supports them.
+- Require multi-factor authentication for administrative access to source control, hosting, database, storage, and secret-management systems.
+- Log secret access and administrative changes without recording secret values, authorization headers, passwords, tokens, or connection strings.
+- Review access periodically and immediately after role or employment changes.
+
+## 5. Deployment gate
+
+A production deployment must not be considered ready until all of the following are demonstrated:
+
+- [ ] Development, test, staging, and production resources and credentials are isolated.
+- [ ] The chosen secret-management mechanism and responsible owners are documented.
+- [ ] Required production values are present and non-placeholder; missing `DATABASE_URL` or `PAYLOAD_SECRET` cannot silently pass as a healthy production configuration.
+- [ ] The Compose local default password is not used in any deployed environment.
+- [ ] Database and storage identities have least-privilege permissions and are environment-specific.
+- [ ] Cron callers and authorization headers are protected and tested.
+- [ ] Bootstrap was performed once through a controlled operation; temporary bootstrap credentials were removed and the initial account credential was handled securely.
+- [ ] Rotation and revocation procedures have been tested for the selected platform.
+- [ ] Secret scanning is active for repository changes and CI output/artifacts are checked for accidental disclosure.
+- [ ] Restore and incident procedures account for loss or compromise of credentials without placing secret values in backup documentation.
+
+## 6. Decisions intentionally left open
+
+The repository does not establish the hosting provider, secret manager, identity provider, deployment model, production network boundaries, secret rotation intervals, or named operational owners. These must be decided using the selected hosting/security architecture. Do not infer them from local Docker Compose defaults.
+
+## 7. Review history
+
+| Date | Change |
+|---|---|
+| 2026-12-20 | Added source-verified environment-variable inventory, environment separation requirements, bootstrap handling, and production deployment gate. |
+| 2026-12-20 | Included the runtime-managed `NODE_ENV` value after repository-wide source search. |
