@@ -21,6 +21,7 @@ type Document = {
   rightsVerified?: boolean
   rightsReviewedAt?: string | null
   reviewStatus?: string | null
+  title?: string | null
   filename?: string
   sizes?: { card?: { filename?: string | null }; wide?: { filename?: string | null } }
 }
@@ -175,7 +176,10 @@ test('media rights are enforced through the Payload REST handlers', async () => 
       tokens.get('reviewer')!,
       { title: 'Reviewer must not edit article content', reviewStatus: 'approved' },
     )
-    assert.notEqual(forbiddenReviewerEdit.status, 200)
+    assert.equal(forbiddenReviewerEdit.status, 200, await forbiddenReviewerEdit.clone().text())
+    const reviewerEditResult = await responseDocument(forbiddenReviewerEdit)
+    assert.equal(reviewerEditResult.title, `Rights test ${slug}`)
+    assert.equal(reviewerEditResult.reviewStatus, 'approved')
 
     const approval = await jsonRequest(
       'PATCH',
