@@ -52,9 +52,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!article) return { title: 'المقال غير موجود' }
 
+  const title = article.seo?.title || article.title
+  const description = article.seo?.description || article.summary || undefined
+  const baseURL = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\\/$/, '')
+  const canonical = `${baseURL}/articles/${encodeURIComponent(article.slug)}`
+
   return {
-    title: article.seo?.title || article.title,
-    description: article.seo?.description || article.summary || undefined,
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      type: 'article',
+      url: canonical,
+    },
   }
 }
 
