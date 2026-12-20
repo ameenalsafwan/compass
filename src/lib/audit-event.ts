@@ -13,6 +13,7 @@ export type AuditAction =
   | 'staff.deleted'
   | 'staff.login_succeeded'
   | 'staff.logout'
+  | 'media.created'
   | 'media.rights_metadata_changed'
   | 'media.rights_verified'
   | 'media.rights_revoked'
