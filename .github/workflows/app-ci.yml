@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   validate-app:
@@ -41,23 +41,13 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 10.34.10
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 26.13.1
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
-      - name: Commit generated dependency lockfile
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          if [ -f pnpm-lock.yaml ] && [ -n "$(git status --porcelain pnpm-lock.yaml)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add pnpm-lock.yaml
-            git commit -m "build: add pnpm lockfile"
-            git push origin HEAD:main
-          fi
+        run: pnpm install --frozen-lockfile
       - name: Check TypeScript
         run: pnpm typecheck
       - name: Build application
