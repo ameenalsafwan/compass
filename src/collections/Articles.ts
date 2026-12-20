@@ -91,7 +91,7 @@ export const Articles: CollectionConfig = {
           name: 'url',
           type: 'text',
           required: true,
-          validate: (value) =>
+          validate: (value: unknown) =>
             toSafeHttpUrl(value) ? true : 'Source URL must be an absolute HTTP or HTTPS URL.',
         },
         {
