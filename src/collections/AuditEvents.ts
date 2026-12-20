@@ -13,6 +13,20 @@ export const AuditEvents: CollectionConfig = {
     defaultColumns: ['action', 'targetCollection', 'targetID', 'actorID', 'createdAt'],
     useAsTitle: 'action',
   },
+  hooks: {
+    beforeChange: [
+      ({ operation }) => {
+        if (operation === 'update') {
+          throw new Error('Audit events are immutable and cannot be updated.')
+        }
+      },
+    ],
+    beforeDelete: [
+      () => {
+        throw new Error('Audit events are immutable and cannot be deleted.')
+      },
+    ],
+  },
   fields: [
     {
       name: 'actorID',
