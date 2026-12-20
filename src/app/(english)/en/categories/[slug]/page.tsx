@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
 import config from '@payload-config'
+import { parsePositivePage } from '@/lib/url-params'
 
 type Category = { id: string | number; name: string; slug: string; description?: string | null }
 type ArticleCard = { id: string | number; title: string; slug: string; summary?: string | null; publishedAt?: string | null }
@@ -33,9 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EnglishCategoryPage({ params, searchParams }: Props) {
   const { slug } = await params
   const query = await searchParams
-  const rawPage = Array.isArray(query.page) ? query.page[0] : query.page
-  const parsed = Number.parseInt(rawPage || '1', 10)
-  const page = Number.isFinite(parsed) && parsed > 0 ? parsed : 1
+  const page = parsePositivePage(query.page)
   const category = await findCategory(slug)
   if (!category) notFound()
   const payload = await getPayload({ config })

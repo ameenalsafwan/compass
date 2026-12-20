@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getPayload } from 'payload'
 import config from '@payload-config'
+import { parsePositivePage } from '@/lib/url-params'
 
 type CoverImage = { url?: string | null; alt?: string | null }
 type CategoryLink = { id: string | number; name: string; slug: string }
@@ -18,9 +19,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function EnglishHome({ searchParams }: Props) {
   const params = await searchParams
-  const rawPage = Array.isArray(params.page) ? params.page[0] : params.page
-  const parsed = Number.parseInt(rawPage || '1', 10)
-  const page = Number.isFinite(parsed) && parsed > 0 ? parsed : 1
+  const page = parsePositivePage(params.page)
   const payload = await getPayload({ config })
   const [articlesResult, categoriesResult] = await Promise.all([
     payload.find({

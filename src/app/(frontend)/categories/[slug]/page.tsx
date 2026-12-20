@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
 import config from '@payload-config'
+import { parsePositivePage } from '@/lib/url-params'
 
 type CategoryDocument = {
   id: string | number
@@ -58,9 +59,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function CategoryPage({ params, searchParams }: PageProps) {
   const { slug } = await params
   const queryParams = await searchParams
-  const rawPage = Array.isArray(queryParams.page) ? queryParams.page[0] : queryParams.page
-  const parsedPage = Number.parseInt(rawPage || '1', 10)
-  const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1
+  const currentPage = parsePositivePage(queryParams.page)
   const category = await findCategory(slug)
 
   if (!category) notFound()
