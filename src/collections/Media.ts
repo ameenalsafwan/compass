@@ -22,6 +22,11 @@ export const Media: CollectionConfig = {
   },
   fields: [
     {
+      name: 'alt',
+      type: 'text',
+      localized: true,
+    },
+    {
       name: 'sourceUrl',
       type: 'text',
       label: 'Original source URL',
