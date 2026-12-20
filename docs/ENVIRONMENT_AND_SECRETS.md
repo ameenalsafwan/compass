@@ -95,10 +95,19 @@ A production deployment must not be considered ready until all of the following 
 - [ ] Cron callers and authorization headers are protected and tested.
 - [ ] Bootstrap was performed once through a controlled operation; temporary bootstrap credentials were removed and the initial account credential was handled securely.
 - [ ] Rotation and revocation procedures have been tested for the selected platform.
-- [ ] Secret scanning is active for repository changes and CI output/artifacts are checked for accidental disclosure.
+- [ ] Secret scanning findings are reviewed and any detected credential is revoked/rotated; CI output/artifacts remain checked for accidental disclosure.
 - [ ] Restore and incident procedures account for loss or compromise of credentials without placing secret values in backup documentation.
 
 Production validation also requires `CRON_SECRET` to be a unique non-placeholder value of at least 32 characters. The public application URL must be an HTTPS origin without credentials, path, query, or fragment. Optional S3 configuration is all-or-nothing across bucket, region, access key, and secret key; a custom endpoint must use HTTPS and cannot embed credentials.
+
+### Automated repository secret scanning
+
+- `.github/workflows/secret-scan.yml` runs Gitleaks on pull requests targeting `main`, pushes to `main`, a daily schedule, and manual dispatch.
+- The workflow checks out the full Git history (`fetch-depth: 0`) so it can detect secrets in prior commits, not only the current working tree.
+- The Gitleaks Action is pinned to the reviewed commit `e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e`; the checkout action is pinned to its verified commit SHA.
+- The repository owner is currently a GitHub personal account, for which the official Gitleaks Action documentation says a license key is not required. If repository ownership changes to an organization, re-check licensing before relying on the workflow.
+- A detected credential must be treated as compromised: revoke/rotate it first, then assess history cleanup. Removing a value from the latest commit does not make an exposed credential safe.
+- This workflow is a detection control, not a guarantee that every secret type or external leak is caught. Review alerts and keep production secrets out of logs and artifacts.
 
 ## 6. Decisions intentionally left open
 
