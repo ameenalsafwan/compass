@@ -2,6 +2,7 @@ import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import type { CollectionConfig } from 'payload'
 import { allowRoles, publishedOrStaff } from '../access/roles'
 import { roleOf } from '../access/roles'
+import { buildArticleSearchText } from '../lib/article-search-text'
 
 export const Articles: CollectionConfig = {
   slug: 'articles',
@@ -86,6 +87,14 @@ export const Articles: CollectionConfig = {
       ],
     },
     {
+      name: 'searchText',
+      type: 'textarea',
+      localized: true,
+      admin: {
+        hidden: true,
+      },
+    },
+    {
       name: 'seo',
       type: 'group',
       fields: [
@@ -108,6 +117,10 @@ export const Articles: CollectionConfig = {
         const nextStatus = (data as Record<string, unknown> | undefined)?._status
         const previousStatus = (originalDoc as { _status?: string } | undefined)?._status
         const role = roleOf(req.user)
+        if (next) {
+          const searchableSource = { ...previous, ...next }
+          next.searchText = buildArticleSearchText(searchableSource)
+        }
         const canPublish = role === 'administrator' || role === 'publisher'
 
         if (nextStatus !== undefined && nextStatus !== previousStatus && !canPublish) {
