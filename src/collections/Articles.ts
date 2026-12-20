@@ -119,10 +119,8 @@ export const Articles: CollectionConfig = {
         const nextStatus = next._status
         const previousStatus = previous._status as string | undefined
         const role = roleOf(req.user)
-        if (next) {
         const searchableSource = { ...previous, ...next }
         next.searchText = buildArticleSearchText(searchableSource)
-        }
         const canPublish = role === 'administrator' || role === 'publisher'
 
         if (nextStatus !== undefined && nextStatus !== previousStatus && !canPublish) {
