@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { allowRoles, verifiedMediaOrStaff } from '../access/roles'
+import { allowRoles, roleOf, verifiedMediaOrStaff } from '../access/roles'
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -54,6 +54,9 @@ export const Media: CollectionConfig = {
       type: 'checkbox',
       defaultValue: false,
       required: true,
+      access: {
+        update: ({ req }) => ['administrator', 'publisher'].includes(roleOf(req.user) || ''),
+      },
       admin: {
         description: 'Only verified assets can be read publicly.',
       },
