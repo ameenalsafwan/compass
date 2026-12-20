@@ -29,7 +29,7 @@ export const publishedOrStaff: Access = ({ req }) => {
   }
 }
 
-export const manageMediaRights: Access = ({ req }) => {
+export const manageMediaRights = ({ req }: Parameters<Access>[0]): boolean => {
   const role = roleOf(req.user)
   return role === 'administrator' || role === 'publisher'
 }
