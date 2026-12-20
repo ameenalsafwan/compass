@@ -1,0 +1,66 @@
+name: Dependency remediation
+
+on:
+  push:
+    branches:
+      - security/remediate-production-audit
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compass-dependency-remediation
+  cancel-in-progress: true
+
+jobs:
+  remediate-and-verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18-trixie
+        env:
+          POSTGRES_DB: compass
+          POSTGRES_USER: compass
+          POSTGRES_PASSWORD: compass_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U compass -d compass"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://compass:compass_ci_password@localhost:5432/compass
+      PAYLOAD_SECRET: ci-only-secret-never-use-in-production
+      NEXT_PUBLIC_SERVER_URL: http://localhost:3000
+      CRON_SECRET: ci-only-cron-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.13.1
+          cache: pnpm
+      - name: Regenerate lockfile and install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high
+      - name: Check TypeScript
+        run: pnpm typecheck
+      - name: Run unit tests
+        run: pnpm test
+      - name: Build application
+        run: pnpm build
+      - name: Commit regenerated lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          if git diff --cached --quiet; then
+            echo "Lockfile already up to date."
+          else
+            git commit -m "security(deps): regenerate lockfile with patched versions"
+            git push
+          fi
