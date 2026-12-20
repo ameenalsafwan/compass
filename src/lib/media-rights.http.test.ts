@@ -339,6 +339,23 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     const anonymousUnverifiedRead = await invoke('GET', `media/${editorMedia.id}`)
     assert.notEqual(anonymousUnverifiedRead.status, 200)
 
+    assert.ok(editorMedia.filename, 'Expected the unverified upload to have a stored filename')
+    const anonymousUnverifiedOriginalFile = await invoke('GET', `media/file/${editorMedia.filename}`)
+    assert.notEqual(
+      anonymousUnverifiedOriginalFile.status,
+      200,
+      'Anonymous users must not download the original file of an unverified asset',
+    )
+
+    const unverifiedCardFilename = editorMedia.sizes?.card?.filename
+    assert.ok(unverifiedCardFilename, 'Expected sharp to generate the unverified card image size')
+    const anonymousUnverifiedCardFile = await invoke('GET', `media/file/${unverifiedCardFilename}`)
+    assert.notEqual(
+      anonymousUnverifiedCardFile.status,
+      200,
+      'Anonymous users must not download a generated size of an unverified asset',
+    )
+
     const anonymousVerifiedRead = await invoke('GET', `media/${publisherMedia.id}`)
     assert.equal(anonymousVerifiedRead.status, 200)
 
