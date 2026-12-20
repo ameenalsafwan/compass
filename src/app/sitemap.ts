@@ -53,8 +53,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const englishArticles = (englishResult.docs as unknown as PublishedArticle[]).filter(
     (article) => typeof article.slug === 'string' && article.slug.length > 0 && typeof article.title === 'string' && article.title.length > 0,
   )
-  const arabicCategoryDocs = (arabicCategories.docs as unknown as PublishedCategory[]).filter(\n    (category) => typeof category.slug === 'string' && category.slug.length > 0 && typeof category.name === 'string' && category.name.length > 0,\n  )\n  const categories = (englishCategories.docs as unknown as PublishedCategory[]).filter(
-    (category) => typeof category.slug === 'string' && category.slug.length > 0,
+  const arabicCategoryDocs = (arabicCategories.docs as unknown as PublishedCategory[]).filter(
+    (category) => typeof category.slug === 'string' && category.slug.length > 0 && typeof category.name === 'string' && category.name.length > 0,
+  )\n  const categories = (englishCategories.docs as unknown as PublishedCategory[]).filter(
+    (category) => typeof category.slug === 'string' && category.slug.length > 0 && typeof category.name === 'string' && category.name.length > 0,
   )
 
   return [
