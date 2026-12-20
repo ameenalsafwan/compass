@@ -6,7 +6,7 @@ import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical
 import { getPayload } from 'payload'
 import config from '@payload-config'
 
-type ArticleDocument = {
+type CategoryReference = string | number | { id: string | number }\n\ntype RelatedArticle = {\n  id: string | number\n  title: string\n  slug: string\n  summary?: string | null\n}\n\ntype ArticleDocument = {
   title: string
   slug: string
   summary?: string | null
@@ -143,6 +143,24 @@ export default async function ArticlePage({ params }: PageProps) {
           <div className="rich-content">
             <RichText data={article.content} />
           </div>
+        ) : null}
+
+        {relatedArticles.length > 0 ? (
+          <section className="related-articles" aria-labelledby="related-title">
+            <h2 id="related-title">قد يهمك أيضاً</h2>
+            <div className="related-list">
+              {relatedArticles.map((related) => (
+                <article className="related-item" key={related.id}>
+                  <h3>
+                    <Link href={`/articles/${encodeURIComponent(related.slug)}`}>
+                      {related.title}
+                    </Link>
+                  </h3>
+                  {related.summary ? <p>{related.summary}</p> : null}
+                </article>
+              ))}
+            </div>
+          </section>
         ) : null}
       </article>
 
