@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Articles } from './Articles'
+import { AuditEvents } from './AuditEvents'
 import { Categories } from './Categories'
 import { Media } from './Media'
 import { StaffUsers } from './StaffUsers'
@@ -124,4 +125,18 @@ test('category management is limited to administrators and editors', () => {
   assert.equal(access(Categories.access?.create, null), false)
   assert.equal(access(Categories.access?.update, null), false)
   assert.equal(access(Categories.access?.delete, null), false)
+})
+
+test('audit events are readable only by administrators and never writable through access APIs', () => {
+  for (const role of roles) {
+    assert.equal(access(AuditEvents.access?.read, role), role === 'administrator')
+    assert.equal(access(AuditEvents.access?.create, role), false)
+    assert.equal(access(AuditEvents.access?.update, role), false)
+    assert.equal(access(AuditEvents.access?.delete, role), false)
+  }
+
+  assert.equal(access(AuditEvents.access?.read, null), false)
+  assert.equal(access(AuditEvents.access?.create, null), false)
+  assert.equal(access(AuditEvents.access?.update, null), false)
+  assert.equal(access(AuditEvents.access?.delete, null), false)
 })
