@@ -23,6 +23,7 @@ type Document = {
   reviewStatus?: string | null
   title?: string | null
   filename?: string
+  sourceUrl?: string | null
   sizes?: { card?: { filename?: string | null }; wide?: { filename?: string | null } }
 }
 type APIResult = {
@@ -83,6 +84,7 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     token: string,
     rightsVerified: boolean,
     rightsReviewedAt?: string,
+    sourceUrl?: string,
   ): Promise<Document> => {
     const form = new FormData()
     const pngBytes = Uint8Array.from(png)
@@ -93,6 +95,7 @@ test('media rights are enforced through the Payload REST handlers', async () => 
         rightsHolder: 'Compass integration test',
         licenseName: 'Test license',
         licenseEvidence: 'Synthetic fixture for automated REST testing',
+        ...(sourceUrl ? { sourceUrl } : {}),
         rightsVerified,
         ...(rightsReviewedAt ? { rightsReviewedAt } : {}),
       }),
@@ -275,6 +278,37 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     }
 
     const spoofedDate = '2001-01-01T00:00:00.000Z'
+
+    const validSourceMedia = await uploadMedia(
+      tokens.get('publisher')!,
+      true,
+      undefined,
+      'https://example.com/media-license',
+    )
+    assert.equal(validSourceMedia.sourceUrl, 'https://example.com/media-license')
+
+    const invalidMediaSourceForm = new FormData()
+    const invalidMediaSourceBytes = Uint8Array.from(png)
+    invalidMediaSourceForm.append(
+      'file',
+      new File([invalidMediaSourceBytes.buffer as ArrayBuffer], 'invalid-source.png', { type: 'image/png' }),
+    )
+    invalidMediaSourceForm.append(
+      '_payload',
+      JSON.stringify({
+        rightsHolder: 'Compass integration test',
+        licenseName: 'Test license',
+        licenseEvidence: 'Synthetic fixture for automated REST testing',
+        rightsVerified: false,
+        sourceUrl: 'javascript:alert(1)',
+      }),
+    )
+    const invalidMediaSource = await invoke('POST', 'media', {
+      method: 'POST',
+      headers: { authorization: `JWT ${tokens.get('publisher')!}` },
+      body: invalidMediaSourceForm,
+    })
+    assert.equal(invalidMediaSource.status, 400, await invalidMediaSource.clone().text())
     const editorMedia = await uploadMedia(tokens.get('editor')!, true, spoofedDate)
     assert.equal(editorMedia.rightsVerified, false)
     assert.equal(editorMedia.rightsReviewedAt ?? null, null)
