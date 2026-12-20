@@ -82,7 +82,7 @@ Do not prefix secret variables with `NEXT_PUBLIC_`. Next.js public-prefixed vari
 
 ## 5. Runtime enforcement and deployment gate
 
-The Payload configuration now validates production-critical configuration at startup/build configuration time. In production mode, missing or malformed `DATABASE_URL`, missing or placeholder/short `PAYLOAD_SECRET`, and missing or invalid `NEXT_PUBLIC_SERVER_URL` cause a clear startup/configuration error. Error messages identify variable names and requirements only; they never print supplied values. Development mode remains permissive so local setup can use the documented development defaults. This guard does not prove that credentials are valid against the provider, that TLS/network boundaries are configured, or that a secret manager exists.
+The Payload configuration now validates production-critical configuration at startup/build configuration time. In production mode, missing or malformed `DATABASE_URL`, weak or missing `PAYLOAD_SECRET` and `CRON_SECRET`, a non-HTTPS or malformed `NEXT_PUBLIC_SERVER_URL`, and incomplete or insecure optional S3 configuration cause a clear startup/configuration error. Error messages identify variable names and requirements only; they never print supplied values. Development mode remains permissive so local setup can use the documented development defaults. This guard does not prove that credentials are valid against the provider, that TLS/network boundaries are configured, or that a secret manager exists.
 
 
 A production deployment must not be considered ready until all of the following are demonstrated:
@@ -98,6 +98,8 @@ A production deployment must not be considered ready until all of the following 
 - [ ] Secret scanning is active for repository changes and CI output/artifacts are checked for accidental disclosure.
 - [ ] Restore and incident procedures account for loss or compromise of credentials without placing secret values in backup documentation.
 
+Production validation also requires `CRON_SECRET` to be a unique non-placeholder value of at least 32 characters. The public application URL must be an HTTPS origin without credentials, path, query, or fragment. Optional S3 configuration is all-or-nothing across bucket, region, access key, and secret key; a custom endpoint must use HTTPS and cannot embed credentials.
+
 ## 6. Decisions intentionally left open
 
 The repository does not establish the hosting provider, secret manager, identity provider, deployment model, production network boundaries, secret rotation intervals, or named operational owners. These must be decided using the selected hosting/security architecture. Do not infer them from local Docker Compose defaults.
@@ -109,3 +111,5 @@ The repository does not establish the hosting provider, secret manager, identity
 | 2026-12-20 | Added source-verified environment-variable inventory, environment separation requirements, bootstrap handling, and production deployment gate. |
 | 2026-12-20 | Included the runtime-managed `NODE_ENV` value after repository-wide source search. |
 | 2026-12-20 | Added fail-fast validation for required production database, Payload secret, and public-origin configuration; development remains unaffected. |
+
+| 2026-12-20 | Required a strong Cron secret, HTTPS-only public origin, and complete optional S3 configuration with HTTPS custom endpoints. |

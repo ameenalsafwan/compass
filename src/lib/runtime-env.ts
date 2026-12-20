@@ -1,5 +1,8 @@
 type Environment = Record<string, string | undefined>
 
+const isStrongSecret = (value: string): boolean =>
+  value.length >= 32 && !/^(replace-with|change-me|example)/i.test(value)
+
 export const getProductionEnvironmentErrors = (
   env: Environment,
   isProduction: boolean,
@@ -10,6 +13,7 @@ export const getProductionEnvironmentErrors = (
   const databaseURL = env.DATABASE_URL?.trim()
   const payloadSecret = env.PAYLOAD_SECRET?.trim()
   const publicServerURL = env.NEXT_PUBLIC_SERVER_URL?.trim()
+  const cronSecret = env.CRON_SECRET?.trim()
 
   if (!databaseURL) {
     errors.push('DATABASE_URL is required')
@@ -26,7 +30,7 @@ export const getProductionEnvironmentErrors = (
 
   if (!payloadSecret) {
     errors.push('PAYLOAD_SECRET is required')
-  } else if (payloadSecret.length < 32 || /^(replace-with|change-me|example)/i.test(payloadSecret)) {
+  } else if (!isStrongSecret(payloadSecret)) {
     errors.push('PAYLOAD_SECRET must be a non-placeholder value of at least 32 characters')
   }
 
@@ -35,11 +39,51 @@ export const getProductionEnvironmentErrors = (
   } else {
     try {
       const parsed = new URL(publicServerURL)
-      if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname) {
-        errors.push('NEXT_PUBLIC_SERVER_URL must be an absolute HTTP or HTTPS URL')
+      if (
+        parsed.protocol !== 'https:' ||
+        !parsed.hostname ||
+        parsed.username ||
+        parsed.password ||
+        parsed.pathname !== '/' ||
+        parsed.search ||
+        parsed.hash
+      ) {
+        errors.push('NEXT_PUBLIC_SERVER_URL must be an HTTPS origin without credentials, path, query, or fragment')
       }
     } catch {
-      errors.push('NEXT_PUBLIC_SERVER_URL must be an absolute HTTP or HTTPS URL')
+      errors.push('NEXT_PUBLIC_SERVER_URL must be an HTTPS origin without credentials, path, query, or fragment')
+    }
+  }
+
+  if (!cronSecret) {
+    errors.push('CRON_SECRET is required')
+  } else if (!isStrongSecret(cronSecret)) {
+    errors.push('CRON_SECRET must be a non-placeholder value of at least 32 characters')
+  }
+
+  const s3Values = [
+    env.S3_BUCKET?.trim(),
+    env.S3_REGION?.trim(),
+    env.S3_ACCESS_KEY_ID?.trim(),
+    env.S3_SECRET_ACCESS_KEY?.trim(),
+  ]
+  const configuredS3Values = s3Values.filter(Boolean).length
+  if (configuredS3Values > 0 && configuredS3Values !== s3Values.length) {
+    errors.push('S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY must be configured together')
+  }
+
+  const s3Endpoint = env.S3_ENDPOINT?.trim()
+  if (s3Endpoint) {
+    try {
+      const parsed = new URL(s3Endpoint)
+      if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) {
+        errors.push('S3_ENDPOINT must be an HTTPS URL without embedded credentials')
+      }
+    } catch {
+      errors.push('S3_ENDPOINT must be an HTTPS URL without embedded credentials')
+    }
+    if (configuredS3Values !== s3Values.length) {
+      errors.push('S3_ENDPOINT cannot be configured without complete S3 credentials')
     }
   }
 

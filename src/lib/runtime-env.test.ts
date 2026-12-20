@@ -9,6 +9,7 @@ const validEnvironment = {
   DATABASE_URL: 'postgresql://compass:secret@db.example.test:5432/compass',
   PAYLOAD_SECRET: 'a-secure-production-secret-with-more-than-32-chars',
   NEXT_PUBLIC_SERVER_URL: 'https://compass.example.test',
+  CRON_SECRET: 'a-separate-cron-secret-with-more-than-32-chars',
 }
 
 test('does not require production secrets in development', () => {
@@ -16,40 +17,86 @@ test('does not require production secrets in development', () => {
   assert.doesNotThrow(() => assertProductionEnvironment({}, false))
 })
 
-test('accepts a complete production environment', () => {
+test('accepts a complete production environment without optional S3 storage', () => {
   assert.deepEqual(getProductionEnvironmentErrors(validEnvironment, true), [])
   assert.doesNotThrow(() => assertProductionEnvironment(validEnvironment, true))
 })
 
 test('reports missing required production configuration without exposing values', () => {
-  const errors = getProductionEnvironmentErrors({}, true)
-  assert.deepEqual(errors, [
+  assert.deepEqual(getProductionEnvironmentErrors({}, true), [
     'DATABASE_URL is required',
     'PAYLOAD_SECRET is required',
     'NEXT_PUBLIC_SERVER_URL is required',
+    'CRON_SECRET is required',
   ])
 })
 
-test('rejects malformed database URLs and weak or placeholder Payload secrets', () => {
+test('rejects malformed database URLs and weak or placeholder application secrets', () => {
   const errors = getProductionEnvironmentErrors({
     ...validEnvironment,
     DATABASE_URL: 'mysql://user:password@db.example.test/app',
     PAYLOAD_SECRET: 'replace-with-a-long-but-placeholder-secret-value',
+    CRON_SECRET: 'short',
   }, true)
 
   assert.deepEqual(errors, [
     'DATABASE_URL must be a valid PostgreSQL connection URL',
     'PAYLOAD_SECRET must be a non-placeholder value of at least 32 characters',
+    'CRON_SECRET must be a non-placeholder value of at least 32 characters',
   ])
 })
 
-test('rejects relative or unsupported public application URLs', () => {
-  const errors = getProductionEnvironmentErrors({
-    ...validEnvironment,
-    NEXT_PUBLIC_SERVER_URL: 'javascript:alert(1)',
-  }, true)
+test('requires the public application URL to be a clean HTTPS origin', () => {
+  for (const url of [
+    'http://compass.example.test',
+    'https://user:password@compass.example.test',
+    'https://compass.example.test/admin',
+    'https://compass.example.test?debug=1',
+    'javascript:alert(1)',
+  ]) {
+    assert.deepEqual(
+      getProductionEnvironmentErrors({ ...validEnvironment, NEXT_PUBLIC_SERVER_URL: url }, true),
+      ['NEXT_PUBLIC_SERVER_URL must be an HTTPS origin without credentials, path, query, or fragment'],
+    )
+  }
+})
 
-  assert.deepEqual(errors, [
-    'NEXT_PUBLIC_SERVER_URL must be an absolute HTTP or HTTPS URL',
+test('accepts complete optional S3 configuration', () => {
+  assert.deepEqual(getProductionEnvironmentErrors({
+    ...validEnvironment,
+    S3_BUCKET: 'compass-media',
+    S3_REGION: 'eu-west-1',
+    S3_ACCESS_KEY_ID: 'access-key',
+    S3_SECRET_ACCESS_KEY: 'secret-key',
+    S3_ENDPOINT: 'https://s3.example.test',
+  }, true), [])
+})
+
+test('rejects partial S3 configuration and endpoints without credentials', () => {
+  assert.deepEqual(getProductionEnvironmentErrors({
+    ...validEnvironment,
+    S3_BUCKET: 'compass-media',
+    S3_REGION: 'eu-west-1',
+  }, true), [
+    'S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY must be configured together',
   ])
+
+  assert.deepEqual(getProductionEnvironmentErrors({
+    ...validEnvironment,
+    S3_ENDPOINT: 'http://s3.example.test',
+  }, true), [
+    'S3_ENDPOINT must be an HTTPS URL without embedded credentials',
+    'S3_ENDPOINT cannot be configured without complete S3 credentials',
+  ])
+})
+
+test('does not include supplied secret values in validation errors', () => {
+  const secret = 'DO_NOT_LEAK_THIS_PRODUCTION_SECRET'
+  const result = getProductionEnvironmentErrors({
+    ...validEnvironment,
+    PAYLOAD_SECRET: secret,
+    CRON_SECRET: 'short',
+  }, true).join(' ')
+
+  assert.equal(result.includes(secret), false)
 })
