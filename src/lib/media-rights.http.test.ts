@@ -19,6 +19,8 @@ type Document = {
   id: string | number
   rightsVerified?: boolean
   rightsReviewedAt?: string | null
+  filename?: string
+  sizes?: { card?: { filename?: string | null }; wide?: { filename?: string | null } }
 }
 type APIResult = {
   doc?: Document
@@ -160,6 +162,29 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     const adminMedia = await uploadMedia(tokens.get('administrator')!, false, spoofedDate)
     assert.equal(adminMedia.rightsVerified, false)
     assert.equal(adminMedia.rightsReviewedAt ?? null, null)
+
+    const adminVerification = await jsonRequest(
+      'PATCH',
+      `media/${adminMedia.id}`,
+      tokens.get('administrator')!,
+      { rightsVerified: true, rightsReviewedAt: spoofedDate },
+    )
+    assert.equal(adminVerification.status, 200, await adminVerification.clone().text())
+    const adminVerifiedDoc = await responseDocument(adminVerification)
+    assert.equal(adminVerifiedDoc.rightsVerified, true)
+    assert.ok(adminVerifiedDoc.rightsReviewedAt)
+    assert.notEqual(adminVerifiedDoc.rightsReviewedAt, spoofedDate)
+
+    assert.ok(publisherMedia.filename, 'Expected the uploaded media to have a stored filename')
+    const originalFile = await invoke('GET', `media/file/${publisherMedia.filename}`)
+    assert.equal(originalFile.status, 200, await originalFile.clone().text())
+    assert.match(originalFile.headers.get('content-type') ?? '', /^image\\//)
+
+    const cardFilename = publisherMedia.sizes?.card?.filename
+    assert.ok(cardFilename, 'Expected sharp to generate the configured card image size')
+    const cardFile = await invoke('GET', `media/file/${cardFilename}`)
+    assert.equal(cardFile.status, 200, await cardFile.clone().text())
+    assert.match(cardFile.headers.get('content-type') ?? '', /^image\\//)
 
     const anonymousUnverifiedRead = await invoke('GET', `media/${editorMedia.id}`)
     assert.notEqual(anonymousUnverifiedRead.status, 200)
