@@ -69,6 +69,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         </Link>
         <div className="header-actions">
           <span className="header-note">مجلة معرفية متعددة اللغات</span>
+          <Link className="back-link" href="/en">English</Link>
           <form action="/search" method="get" className="search-form">
             <label className="visually-hidden" htmlFor="header-search">البحث في المكتبة</label>
             <input id="header-search" type="search" name="q" placeholder="ابحث في المكتبة..." maxLength={100} />

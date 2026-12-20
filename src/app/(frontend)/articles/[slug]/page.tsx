@@ -151,7 +151,7 @@ export default async function ArticlePage({ params }: PageProps) {
             <small>COMPASS</small>
           </span>
         </Link>
-        <Link className="back-link" href="/">العودة إلى المكتبة</Link>
+        <div className="header-actions"><Link className="back-link" href="/">العودة إلى المكتبة</Link><Link className="back-link" href="/en">English</Link></div>
       </header>
 
       <article className="article-page">

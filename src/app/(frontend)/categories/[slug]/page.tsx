@@ -89,7 +89,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
             <small>COMPASS</small>
           </span>
         </Link>
-        <Link className="back-link" href="/">العودة إلى المكتبة</Link>
+        <div className="header-actions"><Link className="back-link" href="/">العودة إلى المكتبة</Link><Link className="back-link" href="/en">English</Link></div>
       </header>
 
       <section className="search-page">

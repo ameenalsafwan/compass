@@ -4,6 +4,7 @@ import config from '@payload-config'
 
 type PublishedArticle = {
   slug?: string | null
+  title?: string | null
   updatedAt?: string | null
   publishedAt?: string | null
 }
@@ -43,7 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const arabicArticles = arabicResult.docs as unknown as PublishedArticle[]
   const englishArticles = (englishResult.docs as unknown as PublishedArticle[]).filter(
-    (article) => typeof article.slug === 'string' && article.slug.length > 0,
+    (article) => typeof article.slug === 'string' && article.slug.length > 0 && typeof article.title === 'string' && article.title.length > 0,
   )
   const categories = (englishCategories.docs as unknown as PublishedCategory[]).filter(
     (category) => typeof category.slug === 'string' && category.slug.length > 0,
