@@ -24,3 +24,10 @@ test('does not link to draft or incomplete translations', () => {
   )
   assert.equal(getPublishedTranslationSlug(null), null)
 })
+
+test('rejects values that are not article objects', () => {
+  assert.equal(getPublishedTranslationSlug(undefined), null)
+  assert.equal(getPublishedTranslationSlug('published'), null)
+  assert.equal(getPublishedTranslationSlug(42), null)
+  assert.equal(getPublishedTranslationSlug([]), null)
+})
