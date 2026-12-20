@@ -43,3 +43,74 @@ test('does not match unrelated or malformed media references', () => {
     false,
   )
 })
+
+test('checks every page and both locales when locating published media usage', async () => {
+  const calls: Array<{ locale: string; page: number; fallbackLocale: boolean }> = []
+  const fakePayload = {
+    find: async (args: {
+      locale: string
+      page: number
+      fallbackLocale: boolean
+    }) => {
+      calls.push({
+        locale: args.locale,
+        page: args.page,
+        fallbackLocale: args.fallbackLocale,
+      })
+
+      if (args.locale === 'ar' && args.page === 1) {
+        return {
+          docs: [{ content: { root: { children: [] } } }],
+          hasNextPage: true,
+        }
+      }
+
+      if (args.locale === 'ar') {
+        return { docs: [], hasNextPage: false }
+      }
+
+      return {
+        docs: [
+          {
+            content: {
+              root: {
+                children: [
+                  { type: 'upload', relationTo: 'media', value: { id: 'asset-en' } },
+                ],
+              },
+            },
+          },
+        ],
+        hasNextPage: false,
+      }
+    },
+  }
+
+  const { hasPublishedArticleUsingMedia } = await import('./published-media-usage')
+  assert.equal(
+    await hasPublishedArticleUsingMedia(fakePayload as never, 'asset-en'),
+    true,
+  )
+  assert.deepEqual(calls, [
+    { locale: 'ar', page: 1, fallbackLocale: false },
+    { locale: 'ar', page: 2, fallbackLocale: false },
+    { locale: 'en', page: 1, fallbackLocale: false },
+  ])
+})
+
+test('returns false when no published article in either locale uses the asset', async () => {
+  const calls: string[] = []
+  const fakePayload = {
+    find: async (args: { locale: string }) => {
+      calls.push(args.locale)
+      return { docs: [], hasNextPage: false }
+    },
+  }
+
+  const { hasPublishedArticleUsingMedia } = await import('./published-media-usage')
+  assert.equal(
+    await hasPublishedArticleUsingMedia(fakePayload as never, 'unused-asset'),
+    false,
+  )
+  assert.deepEqual(calls, ['ar', 'en'])
+})
