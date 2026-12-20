@@ -66,7 +66,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             id="site-search"
             type="search"
             name="q"
-            defaultValue={rawQuery || ''}
+            defaultValue={query}
             placeholder="ابحث عن موضوع أو فكرة..."
             maxLength={100}
           />

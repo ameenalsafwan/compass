@@ -33,7 +33,7 @@ export default async function EnglishSearchPage({ searchParams }: Props) {
         <h1>Search the COMPASS library</h1>
         <form action="/en/search" method="get" className="search-form search-form-large">
           <label className="visually-hidden" htmlFor="english-site-search">Search phrase</label>
-          <input id="english-site-search" type="search" name="q" defaultValue={rawQuery || ''} placeholder="Search a topic or idea..." maxLength={100} />
+          <input id="english-site-search" type="search" name="q" defaultValue={query} placeholder="Search a topic or idea..." maxLength={100} />
           <button type="submit">Search</button>
         </form>
         {query ? <>
