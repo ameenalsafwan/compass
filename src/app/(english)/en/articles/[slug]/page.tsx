@@ -7,6 +7,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 
 type Article = {
+  id: string | number
   title: string
   slug: string
   summary?: string | null
@@ -39,12 +40,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!article) return { title: 'Article not found' }
   const title = article.seo?.title || article.title
   const description = article.seo?.description || article.summary || undefined
+  const payload = await getPayload({ config })
+  const arabicVersion = await payload.findByID({
+    collection: 'articles',
+    id: article.id,
+    locale: 'ar',
+    fallbackLocale: false,
+    depth: 0,
+  })
+  const arabicSlug = typeof arabicVersion.slug === 'string' && arabicVersion.slug && typeof arabicVersion.title === 'string' && arabicVersion.title
+    ? arabicVersion.slug
+    : null
   const base = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\/$/, '')
   const canonical = `${base}/en/articles/${encodeURIComponent(article.slug)}`
   return {
     title,
     description,
-    alternates: { canonical },
+    alternates: { canonical, ...(arabicSlug ? { languages: { ar: `${base}/articles/${encodeURIComponent(arabicSlug)}` } } : {}) },
     openGraph: { title, description, type: 'article', url: canonical },
   }
 }
@@ -53,6 +65,17 @@ export default async function EnglishArticlePage({ params }: Props) {
   const { slug } = await params
   const article = await findArticle(slug)
   if (!article) notFound()
+  const payload = await getPayload({ config })
+  const arabicVersion = await payload.findByID({
+    collection: 'articles',
+    id: article.id,
+    locale: 'ar',
+    fallbackLocale: false,
+    depth: 0,
+  })
+  const arabicSlug = typeof arabicVersion.slug === 'string' && arabicVersion.slug && typeof arabicVersion.title === 'string' && arabicVersion.title
+    ? arabicVersion.slug
+    : null
   const image = typeof article.coverImage === 'object' && article.coverImage !== null ? article.coverImage : null
   const base = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\/$/, '')
   const canonical = `${base}/en/articles/${encodeURIComponent(article.slug)}`
@@ -74,7 +97,7 @@ export default async function EnglishArticlePage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
       <header className="site-header">
         <Link className="brand" href="/en"><span className="brand-mark">C</span><span><strong>COMPASS</strong><small>KNOWLEDGE MAGAZINE</small></span></Link>
-        <div className="header-actions"><Link className="back-link" href="/en">Back to library</Link><Link className="back-link" href="/">العربية</Link></div>
+        <div className="header-actions"><Link className="back-link" href="/en">Back to library</Link><Link className="back-link" href={arabicSlug ? `/articles/${encodeURIComponent(arabicSlug)}` : "/"}>العربية</Link></div>
       </header>
       <article className="article-page">
         <header className="article-header">

@@ -28,6 +28,8 @@ export const dynamic = 'force-dynamic'
 
 async function findCategory(slug: string): Promise<CategoryDocument | null> {
   const payload = await getPayload({ config })
+  const englishVersion = await payload.findByID({ collection: 'categories', id: category.id, locale: 'en', fallbackLocale: false, depth: 0 })
+  const englishSlug = typeof englishVersion.slug === 'string' && englishVersion.slug && typeof englishVersion.name === 'string' && englishVersion.name ? englishVersion.slug : null
   const result = await payload.find({
     collection: 'categories',
     where: { slug: { equals: slug } },
@@ -44,11 +46,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const category = await findCategory(slug)
 
   if (!category) return { title: 'التصنيف غير موجود' }
+  const payload = await getPayload({ config })
+  const englishVersion = await payload.findByID({ collection: 'categories', id: category.id, locale: 'en', fallbackLocale: false, depth: 0 })
+  const englishSlug = typeof englishVersion.slug === 'string' && englishVersion.slug && typeof englishVersion.name === 'string' && englishVersion.name ? englishVersion.slug : null
 
   return {
     title: category.name,
     description: category.description || `مقالات ${category.name} من مكتبة البوصلة.`,
-    alternates: { canonical: `/categories/${encodeURIComponent(category.slug)}` },
+    alternates: { canonical: `/categories/${encodeURIComponent(category.slug)}`, ...(englishSlug ? { languages: { en: `/en/categories/${encodeURIComponent(englishSlug)}` } } : {}) },
   }
 }
 
@@ -89,7 +94,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
             <small>COMPASS</small>
           </span>
         </Link>
-        <div className="header-actions"><Link className="back-link" href="/">العودة إلى المكتبة</Link><Link className="back-link" href="/en">English</Link></div>
+        <div className="header-actions"><Link className="back-link" href="/">العودة إلى المكتبة</Link><Link className="back-link" href={englishSlug ? `/en/categories/${encodeURIComponent(englishSlug)}` : "/en"}>English</Link></div>
       </header>
 
       <section className="search-page">

@@ -12,6 +12,8 @@ export const dynamic = 'force-dynamic'
 
 async function findCategory(slug: string): Promise<Category | null> {
   const payload = await getPayload({ config })
+  const arabicVersion = await payload.findByID({ collection: 'categories', id: category.id, locale: 'ar', fallbackLocale: false, depth: 0 })
+  const arabicSlug = typeof arabicVersion.slug === 'string' && arabicVersion.slug && typeof arabicVersion.name === 'string' && arabicVersion.name ? arabicVersion.slug : null
   const result = await payload.find({ collection: 'categories', where: { slug: { equals: slug } }, limit: 1, locale: 'en', fallbackLocale: false, depth: 0 })
   return (result.docs[0] as unknown as Category | undefined) ?? null
 }
@@ -20,10 +22,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const category = await findCategory(slug)
   if (!category) return { title: 'Category not found' }
+  const payload = await getPayload({ config })
+  const arabicVersion = await payload.findByID({ collection: 'categories', id: category.id, locale: 'ar', fallbackLocale: false, depth: 0 })
+  const arabicSlug = typeof arabicVersion.slug === 'string' && arabicVersion.slug && typeof arabicVersion.name === 'string' && arabicVersion.name ? arabicVersion.slug : null
   return {
     title: category.name,
     description: category.description || `Articles about ${category.name} from the COMPASS library.`,
-    alternates: { canonical: `/en/categories/${encodeURIComponent(category.slug)}` },
+    alternates: { canonical: `/en/categories/${encodeURIComponent(category.slug)}`, ...(arabicSlug ? { languages: { ar: `/categories/${encodeURIComponent(arabicSlug)}` } } : {}) },
   }
 }
 
@@ -46,7 +51,7 @@ export default async function EnglishCategoryPage({ params, searchParams }: Prop
     <main className="site-shell search-shell" lang="en" dir="ltr">
       <header className="site-header">
         <Link className="brand" href="/en"><span className="brand-mark">C</span><span><strong>COMPASS</strong><small>KNOWLEDGE MAGAZINE</small></span></Link>
-        <div className="header-actions"><Link className="back-link" href="/en">Back to library</Link><Link className="back-link" href="/">العربية</Link></div>
+        <div className="header-actions"><Link className="back-link" href="/en">Back to library</Link><Link className="back-link" href={arabicSlug ? `/categories/${encodeURIComponent(arabicSlug)}` : "/"}>العربية</Link></div>
       </header>
       <section className="search-page">
         <p className="eyebrow">Explore by topic</p>

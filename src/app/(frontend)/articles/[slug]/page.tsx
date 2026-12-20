@@ -16,6 +16,7 @@ type RelatedArticle = {
 }
 
 type ArticleDocument = {
+  id: string | number
   title: string
   slug: string
   summary?: string | null
@@ -65,6 +66,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const title = article.seo?.title || article.title
   const description = article.seo?.description || article.summary || undefined
+  const payload = await getPayload({ config })
+  const englishVersion = await payload.findByID({
+    collection: 'articles',
+    id: article.id,
+    locale: 'en',
+    fallbackLocale: false,
+    depth: 0,
+  })
+  const englishSlug = typeof englishVersion.slug === 'string' && englishVersion.slug && typeof englishVersion.title === 'string' && englishVersion.title
+    ? englishVersion.slug
+    : null
   const configuredURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
   const baseURL = configuredURL.endsWith('/') ? configuredURL.slice(0, -1) : configuredURL
   const canonical = `${baseURL}/articles/${encodeURIComponent(article.slug)}`
@@ -72,7 +84,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description,
-    alternates: { canonical },
+    alternates: { canonical, ...(englishSlug ? { languages: { en: `${baseURL}/en/articles/${encodeURIComponent(englishSlug)}` } } : {}) },
     openGraph: {
       title,
       description,
@@ -88,13 +100,23 @@ export default async function ArticlePage({ params }: PageProps) {
 
   if (!article) notFound()
 
+  const englishVersion = await payload.findByID({
+    collection: 'articles',
+    id: article.id,
+    locale: 'en',
+    fallbackLocale: false,
+    depth: 0,
+  })
+  const englishSlug = typeof englishVersion.slug === 'string' && englishVersion.slug && typeof englishVersion.title === 'string' && englishVersion.title
+    ? englishVersion.slug
+    : null
+
   const categoryIDs = (article.categories || [])
     .map((category) =>
       typeof category === 'object' && category !== null ? category.id : category,
     )
     .filter((id): id is string | number => typeof id === 'string' || typeof id === 'number')
 
-  const payload = await getPayload({ config })
   const relatedResult = categoryIDs.length
     ? await payload.find({
         collection: 'articles',
@@ -151,7 +173,7 @@ export default async function ArticlePage({ params }: PageProps) {
             <small>COMPASS</small>
           </span>
         </Link>
-        <div className="header-actions"><Link className="back-link" href="/">العودة إلى المكتبة</Link><Link className="back-link" href="/en">English</Link></div>
+        <div className="header-actions"><Link className="back-link" href="/">العودة إلى المكتبة</Link><Link className="back-link" href={englishSlug ? `/en/articles/${encodeURIComponent(englishSlug)}` : "/en"}>English</Link></div>
       </header>
 
       <article className="article-page">
