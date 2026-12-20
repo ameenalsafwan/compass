@@ -11,7 +11,7 @@ type SearchArticle = {
 }
 
 type SearchPageProps = {
-  searchParams: Promise<{ q?: string | string[] }>
+  searchParams: Promise<{ q?: string | string[]; page?: string | string[] }>
 }
 
 export const dynamic = 'force-dynamic'
@@ -20,6 +20,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams
   const rawQuery = Array.isArray(params.q) ? params.q[0] : params.q
   const query = (rawQuery || '').trim().replace(/[%_]/g, ' ').slice(0, 100).toLowerCase()
+  const rawPage = Array.isArray(params.page) ? params.page[0] : params.page
+  const parsedPage = Number.parseInt(rawPage || '1', 10)
+  const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1
 
   const payload = await getPayload({ config })
   const result = query
@@ -32,13 +35,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           ],
         },
         limit: 30,
+        page: currentPage,
         sort: '-publishedAt',
         locale: 'ar',
         depth: 0,
       })
-    : { docs: [] }
+    : null
 
-  const articles = result.docs as unknown as SearchArticle[]
+  const articles = (result?.docs || []) as unknown as SearchArticle[]
 
   return (
     <main className="site-shell search-shell">
@@ -72,7 +76,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         {query ? (
           <>
             <p className="search-summary">
-              {articles.length.toLocaleString('ar-SA')} نتيجة لعبارة «{query}»
+              {result?.totalDocs.toLocaleString('ar-SA') || '0'} نتيجة لعبارة «{query}»
             </p>
             {articles.length ? (
               <div className="search-results">
@@ -102,7 +106,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 </div>
               </div>
             )}
-            {result.totalPages > 1 ? (
+            {result && result.totalPages > 1 ? (
               <nav className="pagination" aria-label="صفحات نتائج البحث">
                 {result.hasPrevPage ? (
                   <Link href={`/search?q=${encodeURIComponent(query)}&page=${result.prevPage}`}>السابقة</Link>
