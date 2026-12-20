@@ -24,7 +24,7 @@
     "payload": "3.97.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sharp": "0.34.5"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",
@@ -42,7 +42,11 @@
       "sharp",
       "esbuild",
       "unrs-resolver"
-    ]
+    ],
+    "overrides": {
+      "happy-dom": "21.0.4",
+      "dompurify": "3.5.0"
+    }
   },
   "packageManager": "pnpm@10.34.10"
 }

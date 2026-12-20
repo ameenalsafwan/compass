@@ -199,3 +199,6 @@
 
 
 - 2026-12-20 | إضافة تدقيق تبعيات الإنتاج إلى Application CI عبر `pnpm audit --prod --audit-level high` لمنع دمج/نشر تغييرات تحتوي ثغرات عالية أو حرجة معروفة في حزم الإنتاج.
+
+
+- 2026-12-20 | ترقية sharp إلى 0.35.6، وفرض happy-dom 21.0.4 وdompurify 3.5.0 عبر pnpm overrides، وتحديث pnpm-lock.yaml بما يتوافق مع graph والإصدارات المثبتة؛ ينتظر pnpm audit وCI تأكيد الإغلاق.

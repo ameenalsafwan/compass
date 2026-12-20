@@ -423,3 +423,11 @@
 - أضيفت خطوة `pnpm audit --prod --audit-level high` إلى Application CI بعد تثبيت الحزم.
 - يفشل الفحص عند وجود ثغرات عالية أو حرجة معلنة في تبعيات الإنتاج، بينما تتابع Dependabot طلبات تحديث الإصدارات أسبوعياً.
 - ينتظر التغيير فحوص CI؛ إذا كشف تدقيقاً حقيقياً فستُعالج التبعية المتأثرة قبل اعتماد الدفعة.
+
+
+## 43. معالجة ثغرات تبعيات الإنتاج
+
+- حدّد pnpm audit ثغرات عالية في sharp 0.34.5 وhappy-dom 20.14.6 وdompurify 3.4.17.
+- رُقي sharp إلى 0.35.6، وأضيفت overrides لتثبيت happy-dom 21.0.4 وdompurify 3.5.0.
+- حُدث pnpm-lock.yaml: importer وpackage/snapshot entries وintegrity hashes ومرجعيات التبعيات، مع تسجيل overrides في رأس lockfile.
+- لا تعتبر الثغرات مغلقة قبل اجتياز pnpm audit على CI والتأكد من توافق build والاختبارات.
