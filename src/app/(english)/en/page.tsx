@@ -2,8 +2,10 @@ import Link from 'next/link'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { parsePositivePage } from '@/lib/url-params'
+import { createImageSrcSet } from '@/lib/image-srcset'
 
-type CoverImage = { url?: string | null; alt?: string | null; width?: number | null; height?: number | null }
+type ImageVariant = { url?: string | null; width?: number | null }
+type CoverImage = { url?: string | null; alt?: string | null; width?: number | null; height?: number | null; sizes?: { card?: ImageVariant | null; wide?: ImageVariant | null } | null }
 type CategoryLink = { id: string | number; name: string; slug: string }
 type ArticleCard = {
   id: string | number
@@ -97,7 +99,7 @@ export default async function EnglishHome({ searchParams }: Props) {
               const href = `/en/articles/${encodeURIComponent(article.slug)}`
               return (
                 <article className="article-card" key={article.id}>
-                  {image?.url ? <Link href={href} className="article-image-link"><img className="article-image" src={image.url} alt={image.alt || article.title} width={image.width ?? undefined} height={image.height ?? undefined} loading="lazy" decoding="async" /></Link> : null}
+                  {image?.url ? <Link href={href} className="article-image-link"><img className="article-image" src={image.url} alt={image.alt || article.title} width={image.width ?? undefined} height={image.height ?? undefined} srcSet={createImageSrcSet(image)} sizes="(max-width: 560px) calc(100vw - 32px), (max-width: 860px) 50vw, 33vw" loading="lazy" decoding="async" /></Link> : null}
                   <div className="article-card-body">
                     {article.publishedAt ? <time className="article-date" dateTime={article.publishedAt}>{new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(new Date(article.publishedAt))}</time> : null}
                     <h3><Link href={href}>{article.title}</Link></h3>

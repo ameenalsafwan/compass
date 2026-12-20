@@ -7,6 +7,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { getPublishedTranslationSlug } from '@/lib/article-locales'
 import { toSafeHttpUrl } from '@/lib/external-url'
+import { createImageSrcSet } from '@/lib/image-srcset'
 
 type CategoryReference = string | number | { id: string | number }
 
@@ -34,6 +35,7 @@ type ArticleDocument = {
     alt?: string | null
     width?: number | null
     height?: number | null
+    sizes?: { card?: { url?: string | null; width?: number | null } | null; wide?: { url?: string | null; width?: number | null } | null } | null
   } | string | number | null
   seo?: {
     title?: string | null
@@ -197,7 +199,7 @@ export default async function ArticlePage({ params }: PageProps) {
 
         {image?.url ? (
           <figure className="article-cover">
-            <img src={image.url} alt={image.alt || article.title} width={image.width ?? undefined} height={image.height ?? undefined} decoding="async" fetchPriority="high" />
+            <img src={image.url} alt={image.alt || article.title} width={image.width ?? undefined} height={image.height ?? undefined} srcSet={createImageSrcSet(image)} sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 968px) calc(100vw - 48px), 920px" decoding="async" fetchPriority="high" />
           </figure>
         ) : null}
 

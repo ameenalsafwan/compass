@@ -2,12 +2,15 @@ import Link from 'next/link'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { parsePositivePage } from '@/lib/url-params'
+import { createImageSrcSet } from '@/lib/image-srcset'
 
+type ImageVariant = { url?: string | null; width?: number | null }
 type CoverImage = {
   url?: string | null
   alt?: string | null
   width?: number | null
   height?: number | null
+  sizes?: { card?: ImageVariant | null; wide?: ImageVariant | null } | null
 }
 
 type CategoryLink = {
@@ -137,6 +140,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                         alt={image.alt || article.title}
                         width={image.width ?? undefined}
                         height={image.height ?? undefined}
+                        srcSet={createImageSrcSet(image)}
+                        sizes="(max-width: 560px) calc(100vw - 32px), (max-width: 860px) 50vw, 33vw"
                         loading="lazy"
                         decoding="async"
                       />
