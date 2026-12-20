@@ -12,6 +12,13 @@ export const roleOf = (user: unknown): StaffRole | undefined => {
     : undefined
 }
 
+export const allowFieldRoles =
+  (...allowedRoles: StaffRole[]): FieldAccess =>
+  ({ req }) => {
+    const role = roleOf(req.user)
+    return role ? allowedRoles.includes(role) : false
+  }
+
 export const allowRoles =
   (...allowedRoles: StaffRole[]): Access =>
   ({ req }) => {

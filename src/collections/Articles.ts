@@ -1,6 +1,6 @@
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import type { CollectionConfig } from 'payload'
-import { allowRoles, publishedOrStaff } from '../access/roles'
+import { allowFieldRoles, allowRoles, publishedOrStaff } from '../access/roles'
 import { roleOf } from '../access/roles'
 import { buildArticleSearchText } from '../lib/article-search-text'
 import { extractInlineMediaIds } from '../lib/inline-media'
@@ -100,7 +100,7 @@ export const Articles: CollectionConfig = {
         { label: 'Rejected', value: 'rejected' },
       ],
       access: {
-        update: allowRoles('administrator', 'reviewer'),
+        update: allowFieldRoles('administrator', 'reviewer'),
       },
       admin: {
         position: 'sidebar',
@@ -112,7 +112,7 @@ export const Articles: CollectionConfig = {
       type: 'textarea',
       localized: true,
       access: {
-        update: allowRoles('administrator', 'reviewer'),
+        update: allowFieldRoles('administrator', 'reviewer'),
       },
       admin: {
         position: 'sidebar',
@@ -123,7 +123,7 @@ export const Articles: CollectionConfig = {
       type: 'date',
       localized: true,
       access: {
-        update: allowRoles('administrator', 'reviewer'),
+        update: allowFieldRoles('administrator', 'editor', 'reviewer', 'publisher'),
       },
       admin: {
         position: 'sidebar',
@@ -136,7 +136,7 @@ export const Articles: CollectionConfig = {
       relationTo: 'staff-users',
       localized: true,
       access: {
-        update: allowRoles('administrator', 'reviewer'),
+        update: allowFieldRoles('administrator', 'editor', 'reviewer', 'publisher'),
       },
       admin: {
         position: 'sidebar',
@@ -148,7 +148,7 @@ export const Articles: CollectionConfig = {
       type: 'text',
       localized: true,
       access: {
-        update: allowRoles('administrator', 'reviewer'),
+        update: allowFieldRoles('administrator', 'editor', 'reviewer', 'publisher'),
       },
       admin: {
         hidden: true,
@@ -191,7 +191,7 @@ export const Articles: CollectionConfig = {
         const searchableSource = { ...previous, ...next }
         next.searchText = buildArticleSearchText(searchableSource)
         const canPublish = role === 'administrator' || role === 'publisher'
-        const reviewFields = new Set(['reviewStatus', 'reviewNotes'])
+        const reviewFields = new Set(['reviewStatus', 'reviewNotes', 'searchText'])
         if (role === 'reviewer') {
           const forbiddenFields = Object.keys(next).filter((field) => !reviewFields.has(field))
           if (forbiddenFields.length > 0) {
@@ -220,6 +220,9 @@ export const Articles: CollectionConfig = {
           next.reviewedAt = null
           next.reviewedBy = null
         } else if (reviewStatusChanged) {
+          if (previousStatus === 'published') {
+            throw new Error('Unpublish the article before changing its review decision.')
+          }
           if (role !== 'administrator' && role !== 'reviewer') {
             throw new Error('Only reviewers and administrators can change the review decision.')
           }
@@ -253,7 +256,9 @@ export const Articles: CollectionConfig = {
         }
 
         const effectiveStatus = nextStatus ?? previousStatus
-        if (effectiveStatus === 'published') {
+        const requiresApproval =
+          effectiveStatus === 'published' && (previousStatus !== 'published' || contentChanged)
+        if (requiresApproval) {
           const previouslyApproved =
             previous.reviewStatus === 'approved' &&
             previous.reviewedContentHash === currentReviewHash

@@ -20,6 +20,7 @@ type Document = {
   id: string | number
   rightsVerified?: boolean
   rightsReviewedAt?: string | null
+  reviewStatus?: string | null
   filename?: string
   sizes?: { card?: { filename?: string | null }; wide?: { filename?: string | null } }
 }
@@ -161,12 +162,62 @@ test('media rights are enforced through the Payload REST handlers', async () => 
         slug,
         content,
         ...(placement === 'cover' ? { coverImage: mediaID } : {}),
-        _status: 'published',
+        _status: 'draft',
       },
     )
     assert.equal(response.status, 201, await response.clone().text())
     const article = await responseDocument(response)
     articleIDs.push(article.id)
+
+    const forbiddenReviewerEdit = await jsonRequest(
+      'PATCH',
+      `articles/${article.id}?locale=${locale}`,
+      tokens.get('reviewer')!,
+      { title: 'Reviewer must not edit article content', reviewStatus: 'approved' },
+    )
+    assert.notEqual(forbiddenReviewerEdit.status, 200)
+
+    const approval = await jsonRequest(
+      'PATCH',
+      `articles/${article.id}?locale=${locale}`,
+      tokens.get('reviewer')!,
+      { reviewStatus: 'approved', reviewNotes: 'Reviewed against the supplied references.' },
+    )
+    assert.equal(approval.status, 200, await approval.clone().text())
+
+    const contentEdit = await jsonRequest(
+      'PATCH',
+      `articles/${article.id}?locale=${locale}`,
+      tokens.get('editor')!,
+      { title: `Updated rights test ${slug}` },
+    )
+    assert.equal(contentEdit.status, 200, await contentEdit.clone().text())
+    const updatedArticle = await responseDocument(contentEdit)
+    assert.equal(updatedArticle.reviewStatus, 'pending')
+
+    const staleApprovalPublish = await jsonRequest(
+      'PATCH',
+      `articles/${article.id}?locale=${locale}`,
+      tokens.get('publisher')!,
+      { _status: 'published' },
+    )
+    assert.notEqual(staleApprovalPublish.status, 200)
+
+    const finalApproval = await jsonRequest(
+      'PATCH',
+      `articles/${article.id}?locale=${locale}`,
+      tokens.get('reviewer')!,
+      { reviewStatus: 'approved', reviewNotes: 'Re-reviewed after the content update.' },
+    )
+    assert.equal(finalApproval.status, 200, await finalApproval.clone().text())
+
+    const publication = await jsonRequest(
+      'PATCH',
+      `articles/${article.id}?locale=${locale}`,
+      tokens.get('publisher')!,
+      { _status: 'published' },
+    )
+    assert.equal(publication.status, 200, await publication.clone().text())
     return article.id
   }
 

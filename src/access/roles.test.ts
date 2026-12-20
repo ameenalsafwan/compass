@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { allowRoles, manageMediaRights, publishedOrStaff, roleOf, verifiedMediaOrStaff } from './roles'
+import { allowFieldRoles, allowRoles, manageMediaRights, publishedOrStaff, roleOf, verifiedMediaOrStaff } from './roles'
 
 test('recognizes only the four configured staff roles', () => {
   assert.equal(roleOf({ role: 'administrator' }), 'administrator')
@@ -48,4 +48,13 @@ test('only administrators and publishers can verify media rights', () => {
   assert.equal(manageMediaRights({ req: { user: { role: 'editor' } } } as never), false)
   assert.equal(manageMediaRights({ req: { user: { role: 'reviewer' } } } as never), false)
   assert.equal(manageMediaRights({ req: { user: null } } as never), false)
+})
+
+test('field access grants only explicitly allowed staff roles', () => {
+  const reviewFields = allowFieldRoles('administrator', 'reviewer')
+
+  assert.equal(reviewFields({ req: { user: { role: 'administrator' } } } as never), true)
+  assert.equal(reviewFields({ req: { user: { role: 'reviewer' } } } as never), true)
+  assert.equal(reviewFields({ req: { user: { role: 'editor' } } } as never), false)
+  assert.equal(reviewFields({ req: { user: null } } as never), false)
 })
