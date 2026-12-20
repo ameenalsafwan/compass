@@ -80,7 +80,10 @@ Do not prefix secret variables with `NEXT_PUBLIC_`. Next.js public-prefixed vari
 - Log secret access and administrative changes without recording secret values, authorization headers, passwords, tokens, or connection strings.
 - Review access periodically and immediately after role or employment changes.
 
-## 5. Deployment gate
+## 5. Runtime enforcement and deployment gate
+
+The Payload configuration now validates production-critical configuration at startup/build configuration time. In production mode, missing or malformed `DATABASE_URL`, missing or placeholder/short `PAYLOAD_SECRET`, and missing or invalid `NEXT_PUBLIC_SERVER_URL` cause a clear startup/configuration error. Error messages identify variable names and requirements only; they never print supplied values. Development mode remains permissive so local setup can use the documented development defaults. This guard does not prove that credentials are valid against the provider, that TLS/network boundaries are configured, or that a secret manager exists.
+
 
 A production deployment must not be considered ready until all of the following are demonstrated:
 
@@ -105,3 +108,4 @@ The repository does not establish the hosting provider, secret manager, identity
 |---|---|
 | 2026-12-20 | Added source-verified environment-variable inventory, environment separation requirements, bootstrap handling, and production deployment gate. |
 | 2026-12-20 | Included the runtime-managed `NODE_ENV` value after repository-wide source search. |
+| 2026-12-20 | Added fail-fast validation for required production database, Payload secret, and public-origin configuration; development remains unaffected. |
