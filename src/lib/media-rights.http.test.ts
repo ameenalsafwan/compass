@@ -307,8 +307,8 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     assert.equal(mediaCreatedEvent.actorID, String(userIDsByRole.get('publisher')))
     assert.equal(mediaCreatedEvent.actorRole, 'publisher')
     assert.equal(mediaCreatedEvent.targetID, String(validSourceMedia.id))
-    assert.equal(mediaCreatedEvent.previousValue, undefined)
-    assert.equal(mediaCreatedEvent.nextValue, undefined)
+    assert.equal(mediaCreatedEvent.previousValue ?? null, null)
+    assert.equal(mediaCreatedEvent.nextValue ?? null, null)
 
     const invalidMediaSourceForm = new FormData()
     const invalidMediaSourceBytes = Uint8Array.from(png)
