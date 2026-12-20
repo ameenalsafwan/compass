@@ -43,7 +43,7 @@ export const recordAuditEvent = async ({
   await req.payload.create({
     collection: 'audit-events',
     data: {
-      actor: actor.id,
+      actorID: String(actor.id),
       actorRole,
       action,
       targetCollection,
