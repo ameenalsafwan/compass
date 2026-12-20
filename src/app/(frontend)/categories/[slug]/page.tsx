@@ -51,7 +51,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: category.name,
     description: category.description || `مقالات ${category.name} من مكتبة البوصلة.`,
-    alternates: { canonical: `/categories/${encodeURIComponent(category.slug)}`, ...(englishSlug ? { languages: { en: `/en/categories/${encodeURIComponent(englishSlug)}` } } : {}) },
+    alternates: { canonical: `/categories/${encodeURIComponent(category.slug)}`, languages: { ar: `/categories/${encodeURIComponent(category.slug)}`, ...(englishSlug ? { en: `/en/categories/${encodeURIComponent(englishSlug)}` } : {}) } },
   }
 }
 

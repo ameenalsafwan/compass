@@ -56,7 +56,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical, ...(arabicSlug ? { languages: { ar: `${base}/articles/${encodeURIComponent(arabicSlug)}` } } : {}) },
+    alternates: { canonical, languages: { en: canonical, ...(arabicSlug ? { ar: `${base}/articles/${encodeURIComponent(arabicSlug)}` } : {}) } },
     openGraph: { title, description, type: 'article', url: canonical },
   }
 }

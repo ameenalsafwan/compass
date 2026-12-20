@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: category.name,
     description: category.description || `Articles about ${category.name} from the COMPASS library.`,
-    alternates: { canonical: `/en/categories/${encodeURIComponent(category.slug)}`, ...(arabicSlug ? { languages: { ar: `/categories/${encodeURIComponent(arabicSlug)}` } } : {}) },
+    alternates: { canonical: `/en/categories/${encodeURIComponent(category.slug)}`, languages: { en: `/en/categories/${encodeURIComponent(category.slug)}`, ...(arabicSlug ? { ar: `/categories/${encodeURIComponent(arabicSlug)}` } : {}) } },
   }
 }
 

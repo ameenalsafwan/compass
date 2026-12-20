@@ -84,7 +84,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description,
-    alternates: { canonical, ...(englishSlug ? { languages: { en: `${baseURL}/en/articles/${encodeURIComponent(englishSlug)}` } } : {}) },
+    alternates: { canonical, languages: { ar: canonical, ...(englishSlug ? { en: `${baseURL}/en/articles/${encodeURIComponent(englishSlug)}` } : {}) } },
     openGraph: {
       title,
       description,
