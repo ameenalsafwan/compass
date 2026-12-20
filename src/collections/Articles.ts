@@ -104,12 +104,37 @@ export const Articles: CollectionConfig = {
   ],
   hooks: {
     beforeChange: [
-      ({ data, req }) => {
+      async ({ data, originalDoc, req }) => {
         const nextStatus = (data as Record<string, unknown> | undefined)?._status
+        const previousStatus = (originalDoc as { _status?: string } | undefined)?._status
         const role = roleOf(req.user)
+        const canPublish = role === 'administrator' || role === 'publisher'
 
-        if (nextStatus === 'published' && role !== 'administrator' && role !== 'publisher') {
-          throw new Error('Only administrators and publishers can publish articles.')
+        if (nextStatus !== undefined && nextStatus !== previousStatus && !canPublish) {
+          throw new Error('Only administrators and publishers can change publication status.')
+        }
+
+        const effectiveStatus = nextStatus ?? previousStatus
+        if (effectiveStatus === 'published') {
+          const incomingCover = (data as Record<string, unknown> | undefined)?.coverImage
+          const existingCover = (originalDoc as Record<string, unknown> | undefined)?.coverImage
+          const cover = incomingCover ?? existingCover
+          const coverID =
+            typeof cover === 'object' && cover !== null && 'id' in cover
+              ? (cover as { id: string | number }).id
+              : cover
+
+          if (typeof coverID === 'string' || typeof coverID === 'number') {
+            const media = await req.payload.findByID({
+              collection: 'media',
+              id: coverID,
+              overrideAccess: true,
+            })
+
+            if (!media.rightsVerified) {
+              throw new Error('Published articles cannot use media with unverified rights.')
+            }
+          }
         }
 
         return data
