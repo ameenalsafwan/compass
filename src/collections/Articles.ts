@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { allowRoles, publishedOrStaff } from '../access/roles'
 import { roleOf } from '../access/roles'
 import { buildArticleSearchText } from '../lib/article-search-text'
+import { extractInlineMediaIds } from '../lib/inline-media'
 
 export const Articles: CollectionConfig = {
   slug: 'articles',
@@ -146,6 +147,19 @@ export const Articles: CollectionConfig = {
 
             if (!media.rightsVerified) {
               throw new Error('Published articles cannot use media with unverified rights.')
+            }
+          }
+
+          const content = next.content ?? previous.content
+          for (const mediaID of extractInlineMediaIds(content)) {
+            const media = await req.payload.findByID({
+              collection: 'media',
+              id: mediaID,
+              overrideAccess: true,
+            })
+
+            if (!media.rightsVerified) {
+              throw new Error('Published articles cannot use inline media with unverified rights.')
             }
           }
         }
