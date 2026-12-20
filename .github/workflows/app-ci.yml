@@ -37,7 +37,7 @@ jobs:
       CRON_SECRET: ci-only-cron-secret
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
       - name: Set up pnpm
