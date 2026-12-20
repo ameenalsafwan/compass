@@ -175,3 +175,6 @@
 
 
 - 2026-12-20 | توحيد metadata لأرشيف التصنيفات باللغتين باستخدام canonical وhreflang مطلقين مبنيين على NEXT_PUBLIC_SERVER_URL، وإضافة Open Graph وTwitter summary metadata.
+
+
+- 2026-12-20 | إضافة CSP أساسية محدودة تمنع object embedding وتقيد base-uri وframe-ancestors وform-action، دون تغيير سياسة scripts/styles إلى حين تدقيق توافق Next.js وPayload واختبار التشغيل.

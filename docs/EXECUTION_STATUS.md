@@ -363,3 +363,11 @@
 - استُبدلت canonical النسبية في صفحات التصنيفات العربية والإنجليزية بروابط مطلقة مبنية على `NEXT_PUBLIC_SERVER_URL`.
 - أصبحت روابط hreflang المتبادلة مطلقة أيضاً، وأضيفت Open Graph metadata وTwitter summary cards لأرشيف التصنيفات.
 - ينتظر التغيير فحوص CI.
+
+
+## 35. خط أساس CSP محدود
+
+- أضيفت ترويسة Content-Security-Policy بتوجيهات `object-src 'none'` و`base-uri 'self'` و`frame-ancestors 'self'` و`form-action 'self'`.
+- لا تزال سياسة script/style وnonce والتقارير الأمنية مفتوحة؛ لم يُعلن اكتمال CSP أو اختبار التوافق مع لوحة Payload.
+- أضيف اختبار وحدة يثبت قيمة الترويسة المحدودة.
+- ينتظر التغيير فحوص CI.
