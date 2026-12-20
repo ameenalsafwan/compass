@@ -12,9 +12,12 @@ import { Categories } from './collections/Categories'
 import { Media } from './collections/Media'
 import { StaffUsers } from './collections/StaffUsers'
 import { roleOf } from './access/roles'
+import { assertProductionEnvironment } from './lib/runtime-env'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+
+assertProductionEnvironment(process.env, process.env.NODE_ENV === 'production')
 
 const s3Enabled = Boolean(
   process.env.S3_BUCKET &&
