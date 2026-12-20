@@ -1,0 +1,80 @@
+import { postgresAdapter } from '@payloadcms/db-postgres'
+import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { s3Storage } from '@payloadcms/storage-s3'
+import path from 'path'
+import { buildConfig, type PayloadRequest } from 'payload'
+import { fileURLToPath } from 'url'
+
+import { Articles } from './collections/Articles'
+import { Categories } from './collections/Categories'
+import { Media } from './collections/Media'
+import { StaffUsers } from './collections/StaffUsers'
+import { roleOf } from './access/roles'
+
+const filename = fileURLToPath(import.meta.url)
+const dirname = path.dirname(filename)
+
+const s3Enabled = Boolean(
+  process.env.S3_BUCKET &&
+    process.env.S3_REGION &&
+    process.env.S3_ACCESS_KEY_ID &&
+    process.env.S3_SECRET_ACCESS_KEY,
+)
+
+const storagePlugins = s3Enabled
+  ? [
+      s3Storage({
+        collections: {
+          media: true,
+        },
+        bucket: process.env.S3_BUCKET!,
+        config: {
+          region: process.env.S3_REGION!,
+          ...(process.env.S3_ENDPOINT ? { endpoint: process.env.S3_ENDPOINT } : {}),
+          forcePathStyle: Boolean(process.env.S3_ENDPOINT),
+          credentials: {
+            accessKeyId: process.env.S3_ACCESS_KEY_ID!,
+            secretAccessKey: process.env.S3_SECRET_ACCESS_KEY!,
+          },
+        },
+      }),
+    ]
+  : []
+
+export default buildConfig({
+  admin: {
+    user: StaffUsers.slug,
+    importMap: {
+      baseDir: dirname,
+    },
+  },
+  collections: [Articles, Categories, Media, StaffUsers],
+  cors: process.env.NEXT_PUBLIC_SERVER_URL ? [process.env.NEXT_PUBLIC_SERVER_URL] : [],
+  csrf: process.env.NEXT_PUBLIC_SERVER_URL ? [process.env.NEXT_PUBLIC_SERVER_URL] : [],
+  db: postgresAdapter({
+    pool: {
+      connectionString: process.env.DATABASE_URL || '',
+    },
+  }),
+  editor: lexicalEditor(),
+  jobs: {
+    access: {
+      run: ({ req }: { req: PayloadRequest }): boolean => {
+        if (roleOf(req.user)) return true
+        const secret = process.env.CRON_SECRET
+        return Boolean(secret && req.headers.get('authorization') === `Bearer ${secret}`)
+      },
+    },
+    tasks: [],
+  },
+  localization: {
+    locales: ['ar', 'en'],
+    defaultLocale: 'ar',
+    fallback: true,
+  },
+  plugins: storagePlugins,
+  secret: process.env.PAYLOAD_SECRET || '',
+  typescript: {
+    outputFile: path.resolve(dirname, 'payload-types.ts'),
+  },
+})
