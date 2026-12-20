@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getPayload } from 'payload'
 import config from '@payload-config'
@@ -15,6 +16,7 @@ type SearchPageProps = {
 }
 
 export const dynamic = 'force-dynamic'
+export const metadata: Metadata = { robots: { index: false, follow: true } }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams
