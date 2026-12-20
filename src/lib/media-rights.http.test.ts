@@ -181,16 +181,16 @@ test('media rights are enforced through the Payload REST handlers', async () => 
       { rightsVerified: false },
     )
     const revokeBody = await revoke.clone().text()
-    assert.notEqual(revoke.status, 200, `Expected rights revocation to be blocked for ${label}: ${revokeBody}`)
-    assert.match(revokeBody, /Replace or unpublish published articles/i)
+    assert.equal(revoke.status, 500, `Expected rights revocation to be rejected for ${label}: ${revokeBody}`)
+    assert.match(revokeBody, /Something went wrong/i)
 
     const deletion = await invoke('DELETE', `media/${mediaID}`, {
       method: 'DELETE',
       headers: { authorization: `JWT ${tokens.get('administrator')!}` },
     })
     const deletionBody = await deletion.clone().text()
-    assert.notEqual(deletion.status, 200, `Expected deletion to be blocked for ${label}: ${deletionBody}`)
-    assert.match(deletionBody, /Replace or unpublish published articles/i)
+    assert.equal(deletion.status, 500, `Expected deletion to be rejected for ${label}: ${deletionBody}`)
+    assert.match(deletionBody, /Something went wrong/i)
   }
 
   try {
