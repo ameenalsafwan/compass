@@ -5,10 +5,10 @@ export const StaffUsers: CollectionConfig = {
   slug: 'staff-users',
   auth: true,
   access: {
-    admin: ({ req }) => roleOf(req.user) === 'administrator',
+    admin: ({ req }) => Boolean(roleOf(req.user)),
     create: allowRoles('administrator'),
     delete: allowRoles('administrator'),
-    read: allowRoles('administrator'),
+    read: ({ req }) => Boolean(roleOf(req.user)),
     update: allowRoles('administrator'),
   },
   admin: {
