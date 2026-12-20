@@ -17,19 +17,17 @@ test('Payload root afterError hook classifies staff login failures without colle
     collection,
     error,
     req,
-    result,
   }: {
     collection?: { slug: string }
     error: Error
     req: { user?: unknown }
-    result?: { status?: number }
   }) => {
     if (collection?.slug !== 'staff-users') return
     if (error.name !== 'AuthenticationError' && error.name !== 'LockedAuth') return
 
     observed.push({
       errorName: error.name,
-      status: result?.status,
+      status: (error as Error & { status?: number }).status,
       actorPresent: Boolean(req.user),
     })
   }
