@@ -208,3 +208,6 @@
 
 
 - 2026-12-20 | إنشاء `docs/THREAT_MODEL.md` كخط أساس STRIDE يحدد الأصول وحدود الثقة والجهات المهددة والضوابط المثبتة والفجوات والأولويات؛ لم يُعلن إغلاق G-04 قبل استكمال تقييم المخاطر والخصوصية والاختبارات.
+
+
+- 2026-12-20 | تحديث إجراءات GitHub Actions في ملفي Application CI وDocumentation validation إلى checkout v7 وsetup-node v7 وsetup-python v7 وpnpm/action-setup v6؛ اجتاز Application CI وDocumentation validation على PR #14، ثم اجتازا مجدداً على `main` بعد الدمج في `792ca013ad53ff21a6d6421e90ad95f4d4c6987e` (التشغيلان `50618319105` و`50618319045`).
