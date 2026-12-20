@@ -54,7 +54,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const title = article.seo?.title || article.title
   const description = article.seo?.description || article.summary || undefined
-  const baseURL = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\\/$/, '')
+  const configuredURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+  const baseURL = configuredURL.endsWith('/') ? configuredURL.slice(0, -1) : configuredURL
   const canonical = `${baseURL}/articles/${encodeURIComponent(article.slug)}`
 
   return {
