@@ -40,3 +40,15 @@ A task is not complete merely because files or UI controls exist. Completion req
 ## Communication
 
 The owner prefers implementation over repeated progress narration. Keep chat updates concise and factual. Do not repeat these standing instructions in chat; this file is their canonical record.
+
+
+## Mandatory session completion gate
+
+A successful CI run for one commit is a verification checkpoint, not an instruction to stop the work session.
+
+- Do not end a session merely because a commit was created, a single feature slice was completed, or its CI passed.
+- After the current batch passes all required checks, immediately select the next highest-value, independently actionable item from the approved backlog and continue implementation in the same session.
+- Continue through multiple coherent batches where execution capacity permits. For each batch: inspect current state, implement the complete safe slice, add meaningful tests, update the backlog, commit without force, and wait for all required CI checks to finish before starting the next commit.
+- If CI fails, fix the root cause and rerun it; do not treat a failed or pending check as completion.
+- Stop only when a genuine external dependency, missing owner decision, permission boundary, unavailable execution capability, or hard session/tool limit prevents responsible progress. Record the exact blocker and the next concrete action in the repository backlog or execution log.
+- Before ending, leave the repository in a coherent state, with no unverified claims and with the next task obvious from the backlog. Do not ask the owner to prompt continuation again.
