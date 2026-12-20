@@ -32,9 +32,9 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgresql://compass:compass_ci_password@localhost:5432/compass
-      PAYLOAD_SECRET: ci-only-secret-never-use-in-production
-      NEXT_PUBLIC_SERVER_URL: http://localhost:3000
-      CRON_SECRET: ci-only-cron-secret
+      PAYLOAD_SECRET: ci-only-payload-secret-0123456789abcdef
+      NEXT_PUBLIC_SERVER_URL: https://compass-ci.example.test
+      CRON_SECRET: ci-only-cron-secret-0123456789abcdef
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
