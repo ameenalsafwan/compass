@@ -1,14 +1,46 @@
-export default function HomePage() {
+import Link from 'next/link'
+import { getPayload } from 'payload'
+import config from '@payload-config'
+
+type CoverImage = {
+  url?: string | null
+  alt?: string | null
+}
+
+type ArticleCardData = {
+  id: string | number
+  title: string
+  slug: string
+  summary?: string | null
+  publishedAt?: string | null
+  coverImage?: CoverImage | string | number | null
+}
+
+export const dynamic = 'force-dynamic'
+
+export default async function HomePage() {
+  const payload = await getPayload({ config })
+  const result = await payload.find({
+    collection: 'articles',
+    where: { _status: { equals: 'published' } },
+    limit: 12,
+    sort: '-publishedAt',
+    locale: 'ar',
+    depth: 1,
+  })
+
+  const articles = result.docs as ArticleCardData[]
+
   return (
     <main className="site-shell">
       <header className="site-header">
-        <a className="brand" href="/" aria-label="البوصلة COMPASS">
+        <Link className="brand" href="/" aria-label="البوصلة COMPASS">
           <span className="brand-mark">C</span>
           <span>
             <strong>البوصلة</strong>
             <small>COMPASS</small>
           </span>
-        </a>
+        </Link>
         <span className="header-note">مجلة معرفية متعددة اللغات</span>
       </header>
 
@@ -27,13 +59,63 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="coming-soon" aria-labelledby="content-title">
-        <div>
-          <p className="eyebrow">الخطوة الأولى</p>
-          <h2 id="content-title">نبني مكتبة تستحق العودة إليها.</h2>
-          <p>تجري الآن تهيئة المنصة التحريرية والبنية المعرفية للمجلة.</p>
+      <section className="articles-section" aria-labelledby="articles-title">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">من مكتبة البوصلة</p>
+            <h2 id="articles-title">أحدث المقالات</h2>
+          </div>
+          <span className="article-count">{articles.length.toLocaleString('ar-SA')} مقالات</span>
         </div>
-        <span className="status-mark" aria-hidden="true">01</span>
+
+        {articles.length > 0 ? (
+          <div className="article-grid">
+            {articles.map((article) => {
+              const image =
+                typeof article.coverImage === 'object' && article.coverImage !== null
+                  ? article.coverImage
+                  : null
+              const articleHref = `/articles/${encodeURIComponent(article.slug)}`
+
+              return (
+                <article className="article-card" key={article.id}>
+                  {image?.url ? (
+                    <Link href={articleHref} className="article-image-link">
+                      <img
+                        className="article-image"
+                        src={image.url}
+                        alt={image.alt || article.title}
+                        loading="lazy"
+                      />
+                    </Link>
+                  ) : null}
+                  <div className="article-card-body">
+                    {article.publishedAt ? (
+                      <time className="article-date" dateTime={article.publishedAt}>
+                        {new Intl.DateTimeFormat('ar-SA', { dateStyle: 'long' }).format(
+                          new Date(article.publishedAt),
+                        )}
+                      </time>
+                    ) : null}
+                    <h3><Link href={articleHref}>{article.title}</Link></h3>
+                    {article.summary ? <p>{article.summary}</p> : null}
+                    <Link className="read-link" href={articleHref}>
+                      اقرأ المقال <span aria-hidden="true">←</span>
+                    </Link>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="empty-library">
+            <span className="empty-number">01</span>
+            <div>
+              <h3>المكتبة قيد التأسيس.</h3>
+              <p>ستظهر المقالات هنا بعد مراجعتها واعتمادها للنشر.</p>
+            </div>
+          </div>
+        )}
       </section>
 
       <footer className="site-footer">
