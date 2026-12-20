@@ -9,7 +9,7 @@ type PublishedArticle = {
   publishedAt?: string | null
 }
 
-type PublishedCategory = { slug?: string | null }
+type PublishedCategory = { slug?: string | null; name?: string | null }
 
 export const dynamic = 'force-dynamic'
 
@@ -17,7 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const configuredURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
   const baseURL = configuredURL.endsWith('/') ? configuredURL.slice(0, -1) : configuredURL
   const payload = await getPayload({ config })
-  const [arabicResult, englishResult, englishCategories] = await Promise.all([
+  const [arabicResult, englishResult, arabicCategories, englishCategories] = await Promise.all([
     payload.find({
       collection: 'articles',
       where: { _status: { equals: 'published' } },
@@ -37,6 +37,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       collection: 'categories',
       limit: 1000,
       depth: 0,
+      locale: 'ar',
+      fallbackLocale: false,
+    }),
+    payload.find({
+      collection: 'categories',
+      limit: 1000,
+      depth: 0,
       locale: 'en',
       fallbackLocale: false,
     }),
@@ -46,7 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const englishArticles = (englishResult.docs as unknown as PublishedArticle[]).filter(
     (article) => typeof article.slug === 'string' && article.slug.length > 0 && typeof article.title === 'string' && article.title.length > 0,
   )
-  const categories = (englishCategories.docs as unknown as PublishedCategory[]).filter(
+  const arabicCategoryDocs = (arabicCategories.docs as unknown as PublishedCategory[]).filter(\n    (category) => typeof category.slug === 'string' && category.slug.length > 0 && typeof category.name === 'string' && category.name.length > 0,\n  )\n  const categories = (englishCategories.docs as unknown as PublishedCategory[]).filter(
     (category) => typeof category.slug === 'string' && category.slug.length > 0,
   )
 
@@ -82,6 +89,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           : new Date(),
       changeFrequency: 'monthly' as const,
       priority: 0.7,
+    })),
+    ...arabicCategoryDocs.map((category) => ({
+      url: `${baseURL}/categories/${encodeURIComponent(category.slug as string)}`,
+      changeFrequency: 'weekly' as const,
+      priority: 0.5,
     })),
     ...categories.map((category) => ({
       url: `${baseURL}/en/categories/${encodeURIComponent(category.slug as string)}`,
