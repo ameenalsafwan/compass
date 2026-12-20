@@ -4,6 +4,7 @@ import { allowRoles, publishedOrStaff } from '../access/roles'
 import { roleOf } from '../access/roles'
 import { buildArticleSearchText } from '../lib/article-search-text'
 import { extractInlineMediaIds } from '../lib/inline-media'
+import { getArticleReviewHash } from '../lib/article-review'
 
 export const Articles: CollectionConfig = {
   slug: 'articles',
@@ -11,7 +12,7 @@ export const Articles: CollectionConfig = {
     create: allowRoles('administrator', 'editor', 'publisher'),
     delete: allowRoles('administrator'),
     read: publishedOrStaff,
-    update: allowRoles('administrator', 'editor', 'publisher'),
+    update: allowRoles('administrator', 'editor', 'reviewer', 'publisher'),
   },
   admin: {
     defaultColumns: ['title', 'slug', '_status', 'updatedAt'],
@@ -88,6 +89,73 @@ export const Articles: CollectionConfig = {
       ],
     },
     {
+      name: 'reviewStatus',
+      type: 'select',
+      localized: true,
+      defaultValue: 'pending',
+      options: [
+        { label: 'Pending review', value: 'pending' },
+        { label: 'Approved', value: 'approved' },
+        { label: 'Changes requested', value: 'changes_requested' },
+        { label: 'Rejected', value: 'rejected' },
+      ],
+      access: {
+        update: allowRoles('administrator', 'reviewer'),
+      },
+      admin: {
+        position: 'sidebar',
+        description: 'Only reviewers and administrators can change the editorial review decision.',
+      },
+    },
+    {
+      name: 'reviewNotes',
+      type: 'textarea',
+      localized: true,
+      access: {
+        update: allowRoles('administrator', 'reviewer'),
+      },
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      name: 'reviewedAt',
+      type: 'date',
+      localized: true,
+      access: {
+        update: allowRoles('administrator', 'reviewer'),
+      },
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+      },
+    },
+    {
+      name: 'reviewedBy',
+      type: 'relationship',
+      relationTo: 'staff-users',
+      localized: true,
+      access: {
+        update: allowRoles('administrator', 'reviewer'),
+      },
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+      },
+    },
+    {
+      name: 'reviewedContentHash',
+      type: 'text',
+      localized: true,
+      access: {
+        update: allowRoles('administrator', 'reviewer'),
+      },
+      admin: {
+        hidden: true,
+        readOnly: true,
+      },
+    },
+    {
       name: 'searchText',
       type: 'textarea',
       localized: true,
@@ -123,13 +191,75 @@ export const Articles: CollectionConfig = {
         const searchableSource = { ...previous, ...next }
         next.searchText = buildArticleSearchText(searchableSource)
         const canPublish = role === 'administrator' || role === 'publisher'
+        const reviewFields = new Set(['reviewStatus', 'reviewNotes'])
+        if (role === 'reviewer') {
+          const forbiddenFields = Object.keys(next).filter((field) => !reviewFields.has(field))
+          if (forbiddenFields.length > 0) {
+            throw new Error('Reviewers may only update editorial review fields.')
+          }
+        }
 
         if (nextStatus !== undefined && nextStatus !== previousStatus && !canPublish) {
           throw new Error('Only administrators and publishers can change publication status.')
         }
 
+        const currentArticle = { ...previous, ...next }
+        const currentReviewHash = getArticleReviewHash(currentArticle)
+        const previousReviewHash = originalDoc ? getArticleReviewHash(previous) : null
+        const contentChanged = Boolean(originalDoc && previousReviewHash !== currentReviewHash)
+        const requestedReviewStatus = next.reviewStatus
+        const reviewStatusChanged =
+          requestedReviewStatus !== undefined && requestedReviewStatus !== previous.reviewStatus
+
+        if (contentChanged) {
+          if (reviewStatusChanged && requestedReviewStatus === 'approved') {
+            throw new Error('Save content changes before submitting an approval decision.')
+          }
+          next.reviewStatus = 'pending'
+          next.reviewedContentHash = null
+          next.reviewedAt = null
+          next.reviewedBy = null
+        } else if (reviewStatusChanged) {
+          if (role !== 'administrator' && role !== 'reviewer') {
+            throw new Error('Only reviewers and administrators can change the review decision.')
+          }
+          if (requestedReviewStatus === 'approved') {
+            if (!originalDoc) {
+              throw new Error('Save the article before approving it.')
+            }
+            const reviewerID = (req.user as { id?: string | number } | null)?.id
+            if (reviewerID === undefined) {
+              throw new Error('A signed-in reviewer is required to approve an article.')
+            }
+            next.reviewedContentHash = currentReviewHash
+            next.reviewedAt = new Date().toISOString()
+            next.reviewedBy = reviewerID
+          } else {
+            next.reviewedContentHash = null
+            next.reviewedAt = new Date().toISOString()
+            const reviewerID = (req.user as { id?: string | number } | null)?.id
+            next.reviewedBy = reviewerID ?? null
+          }
+        } else {
+          if (Object.hasOwn(next, 'reviewedContentHash')) {
+            next.reviewedContentHash = previous.reviewedContentHash ?? null
+          }
+          if (Object.hasOwn(next, 'reviewedAt')) {
+            next.reviewedAt = previous.reviewedAt ?? null
+          }
+          if (Object.hasOwn(next, 'reviewedBy')) {
+            next.reviewedBy = previous.reviewedBy ?? null
+          }
+        }
+
         const effectiveStatus = nextStatus ?? previousStatus
         if (effectiveStatus === 'published') {
+          const previouslyApproved =
+            previous.reviewStatus === 'approved' &&
+            previous.reviewedContentHash === currentReviewHash
+          if (!previouslyApproved) {
+            throw new Error('A current editorial approval is required before publication.')
+          }
           const incomingCover = next.coverImage
           const existingCover = previous.coverImage
           const cover = incomingCover ?? existingCover
