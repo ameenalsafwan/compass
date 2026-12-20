@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import test from 'node:test'
 import { REST_DELETE, REST_GET, REST_PATCH, REST_POST, REST_PUT } from '@payloadcms/next/routes'
 import { getPayload } from 'payload'
+import sharp from 'sharp'
 import config from '../payload.config'
 
 const handlers = {
@@ -64,10 +65,16 @@ test('media rights are enforced through the Payload REST handlers', async () => 
   const tokens = new Map<StaffRole, string>()
   const mediaIDs: Array<string | number> = []
   const userIDs: Array<string | number> = []
-  const png = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-    'base64',
-  )
+  const png = await sharp({
+    create: {
+      width: 1600,
+      height: 900,
+      channels: 3,
+      background: { r: 48, g: 96, b: 144 },
+    },
+  })
+    .png()
+    .toBuffer()
 
   const uploadMedia = async (
     token: string,
