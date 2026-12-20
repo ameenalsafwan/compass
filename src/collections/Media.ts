@@ -3,6 +3,15 @@ import { hasPublishedArticleUsingMedia } from '../lib/published-media-usage'
 import { toSafeHttpUrl } from '../lib/external-url'
 import { allowRoles, manageMediaRights, roleOf, verifiedMediaOrStaff } from '../access/roles'
 
+const rightsMetadataFields = [
+  'sourceUrl',
+  'rightsHolder',
+  'licenseName',
+  'licenseEvidence',
+  'attributionText',
+  'usageRestrictions',
+] as const
+
 export const Media: CollectionConfig = {
   slug: 'media',
   access: {
@@ -93,9 +102,33 @@ export const Media: CollectionConfig = {
           id?: string | number
           rightsVerified?: boolean
           rightsReviewedAt?: string | null
+          sourceUrl?: string | null
+          rightsHolder?: string | null
+          licenseName?: string | null
+          licenseEvidence?: string | null
+          attributionText?: string | null
+          usageRestrictions?: string | null
         } | undefined
+        const role = roleOf(req.user)
+        const canVerifyRights = role === 'administrator' || role === 'publisher'
+        const rightsMetadataChanged = Boolean(
+          next &&
+            previous &&
+            rightsMetadataFields.some(
+              (field) =>
+                Object.hasOwn(next, field) &&
+                JSON.stringify(next[field] ?? null) !== JSON.stringify(previous[field] ?? null),
+            ),
+        )
 
-        if (next?.rightsVerified === true && previous?.rightsVerified !== true) {
+        if (rightsMetadataChanged) {
+          if (canVerifyRights && next?.rightsVerified === true) {
+            next.rightsReviewedAt = new Date().toISOString()
+          } else if (next) {
+            next.rightsVerified = false
+            next.rightsReviewedAt = null
+          }
+        } else if (next?.rightsVerified === true && previous?.rightsVerified !== true) {
           next.rightsReviewedAt = new Date().toISOString()
         } else if (next && Object.hasOwn(next, 'rightsReviewedAt')) {
           if (previous) {
