@@ -113,3 +113,7 @@
 - أضيفت أداة `.github/scripts/validate_docs.py` لفحص الروابط المحلية في ملفات Markdown والتحقق من وجود القرارات 1–106 مرة واحدة دون فقد أو تكرار.
 - أضيف سير GitHub Actions في `.github/workflows/docs-validation.yml` لتشغيل الفحص عند الدفع إلى `main` وعند طلبات الدمج.
 - لم أعتبر الفحص ناجحاً قبل ظهور نتيجة تشغيل فعلية من GitHub Actions.
+
+
+- نتيجة التحقق: نجح سير GitHub Actions `Documentation validation` في التشغيل رقم 1، ثم نجح مجدداً بعد تحديث الوثائق (التشغيلان 50594721147 و50594732730). شمل الفحص الروابط الداخلية ومصفوفة القرارات 1–106.
+- رابط نتيجة التشغيل: https://github.com/ameenalsafwan/compass/actions/runs/50594732730
