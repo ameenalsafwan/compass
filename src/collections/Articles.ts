@@ -15,7 +15,7 @@ export const Articles: CollectionConfig = {
     update: allowRoles('administrator', 'editor', 'reviewer', 'publisher'),
   },
   admin: {
-    defaultColumns: ['title', 'slug', '_status', 'updatedAt'],
+    defaultColumns: ['title', 'slug', '_status', 'reviewStatus', 'updatedAt'],
     useAsTitle: 'title',
   },
   fields: [
@@ -24,6 +24,7 @@ export const Articles: CollectionConfig = {
       type: 'text',
       required: true,
       localized: true,
+      access: { update: allowFieldRoles('administrator', 'editor', 'publisher') },
     },
     {
       name: 'slug',
@@ -31,11 +32,13 @@ export const Articles: CollectionConfig = {
       required: true,
       localized: true,
       index: true,
+      access: { update: allowFieldRoles('administrator', 'editor', 'publisher') },
     },
     {
       name: 'summary',
       type: 'textarea',
       localized: true,
+      access: { update: allowFieldRoles('administrator', 'editor', 'publisher') },
     },
     {
       name: 'content',
@@ -43,27 +46,32 @@ export const Articles: CollectionConfig = {
       editor: lexicalEditor(),
       required: true,
       localized: true,
+      access: { update: allowFieldRoles('administrator', 'editor', 'publisher') },
     },
     {
       name: 'coverImage',
       type: 'upload',
       relationTo: 'media',
+      access: { update: allowFieldRoles('administrator', 'editor', 'publisher') },
     },
     {
       name: 'categories',
       type: 'relationship',
       relationTo: 'categories',
       hasMany: true,
+      access: { update: allowFieldRoles('administrator', 'editor', 'publisher') },
     },
     {
       name: 'authors',
       type: 'relationship',
       relationTo: 'staff-users',
       hasMany: true,
+      access: { update: allowFieldRoles('administrator', 'editor', 'publisher') },
     },
     {
       name: 'publishedAt',
       type: 'date',
+      access: { update: allowFieldRoles('administrator', 'editor', 'publisher') },
       admin: {
         position: 'sidebar',
       },
@@ -71,6 +79,7 @@ export const Articles: CollectionConfig = {
     {
       name: 'sources',
       type: 'array',
+      access: { update: allowFieldRoles('administrator', 'editor', 'publisher') },
       fields: [
         {
           name: 'label',
@@ -159,6 +168,7 @@ export const Articles: CollectionConfig = {
       name: 'searchText',
       type: 'textarea',
       localized: true,
+      access: { update: allowFieldRoles('administrator', 'editor', 'publisher') },
       admin: {
         hidden: true,
       },
@@ -166,6 +176,7 @@ export const Articles: CollectionConfig = {
     {
       name: 'seo',
       type: 'group',
+      access: { update: allowFieldRoles('administrator', 'editor', 'publisher') },
       fields: [
         {
           name: 'title',
@@ -191,13 +202,6 @@ export const Articles: CollectionConfig = {
         const searchableSource = { ...previous, ...next }
         next.searchText = buildArticleSearchText(searchableSource)
         const canPublish = role === 'administrator' || role === 'publisher'
-        const reviewFields = new Set(['reviewStatus', 'reviewNotes', 'searchText'])
-        if (role === 'reviewer') {
-          const forbiddenFields = Object.keys(next).filter((field) => !reviewFields.has(field))
-          if (forbiddenFields.length > 0) {
-            throw new Error('Reviewers may only update editorial review fields.')
-          }
-        }
 
         if (nextStatus !== undefined && nextStatus !== previousStatus && !canPublish) {
           throw new Error('Only administrators and publishers can change publication status.')
@@ -207,6 +211,9 @@ export const Articles: CollectionConfig = {
         const currentReviewHash = getArticleReviewHash(currentArticle)
         const previousReviewHash = originalDoc ? getArticleReviewHash(previous) : null
         const contentChanged = Boolean(originalDoc && previousReviewHash !== currentReviewHash)
+        if (role === 'reviewer' && contentChanged) {
+          throw new Error('Reviewers may not change article content.')
+        }
         const requestedReviewStatus = next.reviewStatus
         const reviewStatusChanged =
           requestedReviewStatus !== undefined && requestedReviewStatus !== previous.reviewStatus
