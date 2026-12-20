@@ -11,11 +11,14 @@ const relationshipID = (value: unknown): string | number | undefined => {
 }
 
 export const articleUsesMedia = (
-  article: { coverImage?: unknown; content?: unknown },
+  article: unknown,
   mediaID: string | number,
 ): boolean => {
-  if (relationshipID(article.coverImage) === mediaID) return true
-  return extractInlineMediaIds(article.content).includes(mediaID)
+  if (!article || typeof article !== 'object') return false
+
+  const document = article as Record<string, unknown>
+  if (relationshipID(document.coverImage) === mediaID) return true
+  return extractInlineMediaIds(document.content).includes(mediaID)
 }
 
 export const hasPublishedArticleUsingMedia = async (
