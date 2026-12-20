@@ -1,12 +1,12 @@
 import type { CollectionConfig } from 'payload'
-import { allowRoles, publishedOrStaff } from '../access/roles'
+import { allowRoles } from '../access/roles'
 
 export const Categories: CollectionConfig = {
   slug: 'categories',
   access: {
     create: allowRoles('administrator', 'editor'),
     delete: allowRoles('administrator'),
-    read: publishedOrStaff,
+    read: () => true,
     update: allowRoles('administrator', 'editor'),
   },
   admin: {
