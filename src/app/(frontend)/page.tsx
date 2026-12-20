@@ -6,6 +6,8 @@ import { parsePositivePage } from '@/lib/url-params'
 type CoverImage = {
   url?: string | null
   alt?: string | null
+  width?: number | null
+  height?: number | null
 }
 
 type CategoryLink = {
@@ -133,7 +135,10 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                         className="article-image"
                         src={image.url}
                         alt={image.alt || article.title}
+                        width={image.width ?? undefined}
+                        height={image.height ?? undefined}
                         loading="lazy"
+                        decoding="async"
                       />
                     </Link>
                   ) : null}

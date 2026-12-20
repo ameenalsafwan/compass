@@ -21,7 +21,7 @@ type Article = {
   updatedAt?: string | null
   categories?: CategoryReference[] | null
   sources?: ArticleSource[] | null
-  coverImage?: { url?: string | null; alt?: string | null } | string | number | null
+  coverImage?: { url?: string | null; alt?: string | null; width?: number | null; height?: number | null } | string | number | null
   seo?: { title?: string | null; description?: string | null }
 }
 type Props = { params: Promise<{ slug: string }> }
@@ -131,7 +131,7 @@ export default async function EnglishArticlePage({ params }: Props) {
           {article.summary ? <p className="article-lead">{article.summary}</p> : null}
           {article.publishedAt ? <time className="article-date" dateTime={article.publishedAt}>{new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(new Date(article.publishedAt))}</time> : null}
         </header>
-        {image?.url ? <figure className="article-cover"><img src={image.url} alt={image.alt || article.title} /></figure> : null}
+        {image?.url ? <figure className="article-cover"><img src={image.url} alt={image.alt || article.title} width={image.width ?? undefined} height={image.height ?? undefined} decoding="async" fetchPriority="high" /></figure> : null}
         {article.content ? <div className="rich-content"><RichText data={article.content} /></div> : null}
         {relatedArticles.length > 0 ? (
           <section className="related-articles" aria-labelledby="related-title">

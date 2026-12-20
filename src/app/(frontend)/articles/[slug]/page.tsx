@@ -32,6 +32,8 @@ type ArticleDocument = {
   coverImage?: {
     url?: string | null
     alt?: string | null
+    width?: number | null
+    height?: number | null
   } | string | number | null
   seo?: {
     title?: string | null
@@ -195,7 +197,7 @@ export default async function ArticlePage({ params }: PageProps) {
 
         {image?.url ? (
           <figure className="article-cover">
-            <img src={image.url} alt={image.alt || article.title} />
+            <img src={image.url} alt={image.alt || article.title} width={image.width ?? undefined} height={image.height ?? undefined} decoding="async" fetchPriority="high" />
           </figure>
         ) : null}
 
