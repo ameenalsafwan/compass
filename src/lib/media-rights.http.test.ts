@@ -64,6 +64,7 @@ test('media rights are enforced through the Payload REST handlers', async () => 
   const roles: StaffRole[] = ['administrator', 'editor', 'reviewer', 'publisher']
   const tokens = new Map<StaffRole, string>()
   const mediaIDs: Array<string | number> = []
+  const articleIDs: Array<string | number> = []
   const userIDs: Array<string | number> = []
   const png = await sharp({
     create: {
@@ -104,6 +105,92 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     const doc = await responseDocument(response)
     mediaIDs.push(doc.id)
     return doc
+  }
+
+  const createPublishedArticle = async (
+    locale: 'ar' | 'en',
+    slug: string,
+    mediaID: string | number,
+    placement: 'cover' | 'inline',
+  ): Promise<string | number> => {
+    const content = {
+      root: {
+        type: 'root',
+        version: 1,
+        direction: 'ltr',
+        format: '',
+        indent: 0,
+        children: [
+          ...(placement === 'inline'
+            ? [
+                {
+                  type: 'upload',
+                  version: 1,
+                  relationTo: 'media',
+                  value: { id: mediaID },
+                },
+              ]
+            : []),
+          {
+            type: 'paragraph',
+            version: 1,
+            direction: 'ltr',
+            format: '',
+            indent: 0,
+            children: [
+              {
+                type: 'text',
+                version: 1,
+                text: 'Compass rights integration fixture',
+                format: 0,
+                detail: 0,
+                mode: 'normal',
+                style: '',
+              },
+            ],
+          },
+        ],
+      },
+    }
+    const response = await jsonRequest(
+      'POST',
+      `articles?locale=${locale}`,
+      tokens.get('publisher')!,
+      {
+        title: `Rights test ${slug}`,
+        slug,
+        content,
+        ...(placement === 'cover' ? { coverImage: mediaID } : {}),
+        _status: 'published',
+      },
+    )
+    assert.equal(response.status, 201, await response.clone().text())
+    const article = await responseDocument(response)
+    articleIDs.push(article.id)
+    return article.id
+  }
+
+  const assertMediaProtection = async (
+    mediaID: string | number,
+    label: string,
+  ): Promise<void> => {
+    const revoke = await jsonRequest(
+      'PATCH',
+      `media/${mediaID}`,
+      tokens.get('administrator')!,
+      { rightsVerified: false },
+    )
+    const revokeBody = await revoke.clone().text()
+    assert.notEqual(revoke.status, 200, `Expected rights revocation to be blocked for ${label}: ${revokeBody}`)
+    assert.match(revokeBody, /Replace or unpublish published articles/i)
+
+    const deletion = await invoke('DELETE', `media/${mediaID}`, {
+      method: 'DELETE',
+      headers: { authorization: `JWT ${tokens.get('administrator')!}` },
+    })
+    const deletionBody = await deletion.clone().text()
+    assert.notEqual(deletion.status, 200, `Expected deletion to be blocked for ${label}: ${deletionBody}`)
+    assert.match(deletionBody, /Replace or unpublish published articles/i)
   }
 
   try {
@@ -199,7 +286,18 @@ test('media rights are enforced through the Payload REST handlers', async () => 
 
     const anonymousVerifiedRead = await invoke('GET', `media/${publisherMedia.id}`)
     assert.equal(anonymousVerifiedRead.status, 200)
+
+    const coverMedia = await uploadMedia(tokens.get('publisher')!, true)
+    const inlineMedia = await uploadMedia(tokens.get('publisher')!, true)
+    await createPublishedArticle('ar', `cover-${suffix}`, coverMedia.id, 'cover')
+    await createPublishedArticle('en', `inline-${suffix}`, inlineMedia.id, 'inline')
+
+    await assertMediaProtection(coverMedia.id, 'an Arabic published cover')
+    await assertMediaProtection(inlineMedia.id, 'an English published inline upload')
   } finally {
+    for (const id of articleIDs) {
+      await payload.delete({ collection: 'articles', id, overrideAccess: true }).catch(() => undefined)
+    }
     for (const id of mediaIDs) {
       await payload.delete({ collection: 'media', id, overrideAccess: true }).catch(() => undefined)
     }
