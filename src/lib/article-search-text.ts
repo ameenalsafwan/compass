@@ -1,0 +1,20 @@
+const lexicalText = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value.map(lexicalText).filter(Boolean).join(' ')
+  if (!value || typeof value !== 'object') return ''
+
+  const record = value as Record<string, unknown>
+  const ownText = typeof record.text === 'string' ? record.text : ''
+  const rootText = lexicalText(record.root)
+  const childrenText = lexicalText(record.children)
+
+  return [ownText, rootText, childrenText].filter(Boolean).join(' ')
+}
+
+export const buildArticleSearchText = (article: Record<string, unknown>): string => {
+  const title = typeof article.title === 'string' ? article.title : ''
+  const summary = typeof article.summary === 'string' ? article.summary : ''
+  const body = lexicalText(article.content)
+
+  return [title, summary, body].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().toLowerCase()
+}
