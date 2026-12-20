@@ -6,6 +6,7 @@ import { buildArticleSearchText } from '../lib/article-search-text'
 import { extractInlineMediaIds } from '../lib/inline-media'
 import { getArticleReviewHash } from '../lib/article-review'
 import { toSafeHttpUrl } from '../lib/external-url'
+import { recordAuditEvent } from '../lib/audit-event'
 
 export const Articles: CollectionConfig = {
   slug: 'articles',
@@ -310,6 +311,65 @@ export const Articles: CollectionConfig = {
         }
 
         return next
+      },
+    ],
+    afterChange: [
+      async ({ doc, previousDoc, operation, req }) => {
+        if (operation === 'create') {
+          await recordAuditEvent({
+            req,
+            action: 'article.created',
+            targetCollection: 'articles',
+            targetID: doc.id,
+            nextValue: doc._status ?? 'draft',
+          })
+          return doc
+        }
+
+        if (previousDoc?._status !== doc._status) {
+          const published = doc._status === 'published'
+          await recordAuditEvent({
+            req,
+            action: published ? 'article.published' : 'article.unpublished',
+            targetCollection: 'articles',
+            targetID: doc.id,
+            previousValue: previousDoc?._status ?? 'draft',
+            nextValue: doc._status ?? 'draft',
+          })
+        }
+
+        if (previousDoc?.reviewStatus !== doc.reviewStatus) {
+          await recordAuditEvent({
+            req,
+            action: 'article.review_decision_changed',
+            targetCollection: 'articles',
+            targetID: doc.id,
+            previousValue: previousDoc?.reviewStatus ?? 'pending',
+            nextValue: doc.reviewStatus ?? 'pending',
+          })
+        }
+
+        if (previousDoc && getArticleReviewHash(previousDoc) !== getArticleReviewHash(doc)) {
+          await recordAuditEvent({
+            req,
+            action: 'article.content_changed',
+            targetCollection: 'articles',
+            targetID: doc.id,
+          })
+        }
+
+        return doc
+      },
+    ],
+    afterDelete: [
+      async ({ doc, req }) => {
+        await recordAuditEvent({
+          req,
+          action: 'article.deleted',
+          targetCollection: 'articles',
+          targetID: doc.id,
+        })
+        return doc
       },
     ],
   },
