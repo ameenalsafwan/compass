@@ -430,7 +430,7 @@
 - حدّد pnpm audit ثغرات عالية في sharp 0.34.5 وhappy-dom 20.14.6 وdompurify 3.4.17.
 - رُقي sharp إلى 0.35.6، وأضيفت overrides لتثبيت happy-dom 21.0.4 وdompurify 3.5.0.
 - حُدث pnpm-lock.yaml: importer وpackage/snapshot entries وintegrity hashes ومرجعيات التبعيات، مع تسجيل overrides في رأس lockfile.
-- لا تعتبر الثغرات مغلقة قبل اجتياز pnpm audit على CI والتأكد من توافق build والاختبارات.
+- اكتمل التحقق على `main` في commit `4930199f97f5fc955b04e4766cfdadfe3b724a66`: اجتاز `pnpm audit --prod --audit-level high` وفحص TypeScript والاختبارات والبناء جميعاً.
 
 
 ## 44. إعادة التحقق من حقوق الوسائط بعد تعديل أدلتها
