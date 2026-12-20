@@ -1,7 +1,8 @@
 import type { MetadataRoute } from 'next'
 
 export default function robots(): MetadataRoute.Robots {
-  const baseURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+  const configuredURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+  const baseURL = configuredURL.endsWith('/') ? configuredURL.slice(0, -1) : configuredURL
 
   return {
     rules: {
@@ -9,6 +10,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: ['/admin', '/api'],
     },
-    sitemap: `${baseURL.replace(/\/$/, '')}/sitemap.xml`,
+    sitemap: `${baseURL}/sitemap.xml`,
   }
 }
