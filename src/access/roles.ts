@@ -1,4 +1,4 @@
-import type { Access } from 'payload'
+import type { Access, FieldAccess } from 'payload'
 
 export const staffRoles = ['administrator', 'editor', 'reviewer', 'publisher'] as const
 export type StaffRole = (typeof staffRoles)[number]
@@ -29,7 +29,7 @@ export const publishedOrStaff: Access = ({ req }) => {
   }
 }
 
-export const manageMediaRights = ({ req }: Parameters<Access>[0]): boolean => {
+export const manageMediaRights: FieldAccess = ({ req }) => {
   const role = roleOf(req.user)
   return role === 'administrator' || role === 'publisher'
 }
