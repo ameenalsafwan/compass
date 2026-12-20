@@ -114,12 +114,14 @@ export const Articles: CollectionConfig = {
   hooks: {
     beforeChange: [
       async ({ data, originalDoc, req }) => {
-        const nextStatus = (data as Record<string, unknown> | undefined)?._status
-        const previousStatus = (originalDoc as { _status?: string } | undefined)?._status
+        const next = (data ?? {}) as Record<string, unknown>
+        const previous = (originalDoc ?? {}) as Record<string, unknown>
+        const nextStatus = next._status
+        const previousStatus = previous._status as string | undefined
         const role = roleOf(req.user)
         if (next) {
-          const searchableSource = { ...previous, ...next }
-          next.searchText = buildArticleSearchText(searchableSource)
+        const searchableSource = { ...previous, ...next }
+        next.searchText = buildArticleSearchText(searchableSource)
         }
         const canPublish = role === 'administrator' || role === 'publisher'
 
@@ -129,8 +131,8 @@ export const Articles: CollectionConfig = {
 
         const effectiveStatus = nextStatus ?? previousStatus
         if (effectiveStatus === 'published') {
-          const incomingCover = (data as Record<string, unknown> | undefined)?.coverImage
-          const existingCover = (originalDoc as Record<string, unknown> | undefined)?.coverImage
+          const incomingCover = next.coverImage
+          const existingCover = previous.coverImage
           const cover = incomingCover ?? existingCover
           const coverID =
             typeof cover === 'object' && cover !== null && 'id' in cover
@@ -150,7 +152,7 @@ export const Articles: CollectionConfig = {
           }
         }
 
-        return data
+        return next
       },
     ],
   },
