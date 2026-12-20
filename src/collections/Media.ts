@@ -64,7 +64,65 @@ export const Media: CollectionConfig = {
     {
       name: 'rightsReviewedAt',
       type: 'date',
+      admin: {
+        readOnly: true,
+      },
     },
   ],
+  hooks: {
+    beforeChange: [
+      async ({ data, originalDoc, req }) => {
+        const next = data as Record<string, unknown> | undefined
+        const previous = originalDoc as { id?: string | number; rightsVerified?: boolean } | undefined
+
+        if (next?.rightsVerified === true && previous?.rightsVerified !== true) {
+          next.rightsReviewedAt = new Date().toISOString()
+        }
+
+        if (next?.rightsVerified === false && previous?.rightsVerified === true && previous.id) {
+          const linkedPublishedArticles = await req.payload.find({
+            collection: 'articles',
+            where: {
+              and: [
+                { coverImage: { equals: previous.id } },
+                { _status: { equals: 'published' } },
+              ],
+            },
+            limit: 1,
+            overrideAccess: true,
+            depth: 0,
+          })
+
+          if (linkedPublishedArticles.totalDocs > 0) {
+            throw new Error(
+              'Replace or unpublish published articles before revoking this media rights verification.',
+            )
+          }
+        }
+
+        return data
+      },
+    ],
+    beforeDelete: [
+      async ({ id, req }) => {
+        const linkedPublishedArticles = await req.payload.find({
+          collection: 'articles',
+          where: {
+            and: [
+              { coverImage: { equals: id } },
+              { _status: { equals: 'published' } },
+            ],
+          },
+          limit: 1,
+          overrideAccess: true,
+          depth: 0,
+        })
+
+        if (linkedPublishedArticles.totalDocs > 0) {
+          throw new Error('Replace or unpublish published articles before deleting this media.')
+        }
+      },
+    ],
+  },
   timestamps: true,
 }
