@@ -15,7 +15,10 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 const s3Enabled = Boolean(
-  process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY,
+  process.env.S3_BUCKET &&
+    process.env.S3_REGION &&
+    process.env.S3_ACCESS_KEY_ID &&
+    process.env.S3_SECRET_ACCESS_KEY,
 )
 
 const storagePlugins = s3Enabled
@@ -26,7 +29,7 @@ const storagePlugins = s3Enabled
         },
         bucket: process.env.S3_BUCKET!,
         config: {
-          region: process.env.S3_REGION || 'auto',
+          region: process.env.S3_REGION!,
           ...(process.env.S3_ENDPOINT ? { endpoint: process.env.S3_ENDPOINT } : {}),
           forcePathStyle: Boolean(process.env.S3_ENDPOINT),
           credentials: {
