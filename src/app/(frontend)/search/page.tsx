@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getPayload } from 'payload'
 import config from '@payload-config'
+import { normalizeSearchQuery, parsePositivePage } from '@/lib/url-params'
 
 type SearchArticle = {
   id: string | number
@@ -20,11 +21,8 @@ export const metadata: Metadata = { robots: { index: false, follow: true } }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams
-  const rawQuery = Array.isArray(params.q) ? params.q[0] : params.q
-  const query = (rawQuery || '').trim().replace(/[%_]/g, ' ').slice(0, 100).toLowerCase()
-  const rawPage = Array.isArray(params.page) ? params.page[0] : params.page
-  const parsedPage = Number.parseInt(rawPage || '1', 10)
-  const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1
+  const query = normalizeSearchQuery(params.q)
+  const currentPage = parsePositivePage(params.page)
 
   const payload = await getPayload({ config })
   const result = query
