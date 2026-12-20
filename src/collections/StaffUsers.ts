@@ -3,7 +3,10 @@ import { allowRoles, roleOf } from '../access/roles'
 
 export const StaffUsers: CollectionConfig = {
   slug: 'staff-users',
-  auth: true,
+  auth: {
+    maxLoginAttempts: 5,
+    lockTime: 10 * 60 * 1000,
+  },
   access: {
     admin: ({ req }) => Boolean(roleOf(req.user)),
     create: allowRoles('administrator'),
