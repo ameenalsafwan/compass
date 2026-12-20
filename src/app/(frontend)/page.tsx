@@ -150,6 +150,18 @@ export default async function HomePage() {
             </div>
           </div>
         )}
+
+        {result.totalPages > 1 ? (
+          <nav className="pagination" aria-label="صفحات المقالات">
+            {result.hasPrevPage ? (
+              <Link href={`/?page=${result.prevPage}`}>الأحدث</Link>
+            ) : <span aria-disabled="true">الأحدث</span>}
+            <span>صفحة {result.page} من {result.totalPages}</span>
+            {result.hasNextPage ? (
+              <Link href={`/?page=${result.nextPage}`}>الأقدم</Link>
+            ) : <span aria-disabled="true">الأقدم</span>}
+          </nav>
+        ) : null}
       </section>
 
       <footer className="site-footer">
