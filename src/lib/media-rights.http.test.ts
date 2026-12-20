@@ -325,6 +325,73 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     assert.ok(adminVerifiedDoc.rightsReviewedAt)
     assert.notEqual(adminVerifiedDoc.rightsReviewedAt, spoofedDate)
 
+    const sourceValidationContent = {
+      root: {
+        type: 'root',
+        version: 1,
+        direction: 'ltr',
+        format: '',
+        indent: 0,
+        children: [
+          {
+            type: 'paragraph',
+            version: 1,
+            direction: 'ltr',
+            format: '',
+            indent: 0,
+            children: [
+              {
+                type: 'text',
+                version: 1,
+                text: 'Source validation fixture',
+                format: 0,
+                detail: 0,
+                mode: 'normal',
+                style: '',
+              },
+            ],
+          },
+        ],
+      },
+    }
+    const invalidSourceCreate = await jsonRequest(
+      'POST',
+      'articles?locale=en',
+      tokens.get('publisher')!,
+      {
+        title: 'Invalid source fixture',
+        slug: `invalid-source-${suffix}`,
+        content: sourceValidationContent,
+        sources: [{ label: 'Unsafe source', url: 'javascript:alert(1)' }],
+        _status: 'draft',
+      },
+    )
+    assert.equal(invalidSourceCreate.status, 400, await invalidSourceCreate.clone().text())
+
+    const validSourceCreate = await jsonRequest(
+      'POST',
+      'articles?locale=en',
+      tokens.get('publisher')!,
+      {
+        title: 'Valid source fixture',
+        slug: `valid-source-${suffix}`,
+        content: sourceValidationContent,
+        sources: [{ label: 'Reference', url: 'https://example.com/reference' }],
+        _status: 'draft',
+      },
+    )
+    assert.equal(validSourceCreate.status, 201, await validSourceCreate.clone().text())
+    const validSourceArticle = await responseDocument(validSourceCreate)
+    articleIDs.push(validSourceArticle.id)
+
+    const invalidSourceUpdate = await jsonRequest(
+      'PATCH',
+      `articles/${validSourceArticle.id}?locale=en`,
+      tokens.get('publisher')!,
+      { sources: [{ label: 'Unsafe source', url: 'data:text/html,unsafe' }] },
+    )
+    assert.equal(invalidSourceUpdate.status, 400, await invalidSourceUpdate.clone().text())
+
     assert.ok(publisherMedia.filename, 'Expected the uploaded media to have a stored filename')
     const originalFile = await invoke('GET', `media/file/${publisherMedia.filename}`)
     assert.equal(originalFile.status, 200, await originalFile.clone().text())
