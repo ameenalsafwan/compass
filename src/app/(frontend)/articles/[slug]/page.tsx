@@ -12,6 +12,7 @@ type ArticleDocument = {
   summary?: string | null
   content?: SerializedEditorState | null
   publishedAt?: string | null
+  updatedAt?: string | null
   coverImage?: {
     url?: string | null
     alt?: string | null
@@ -81,9 +82,32 @@ export default async function ArticlePage({ params }: PageProps) {
     typeof article.coverImage === 'object' && article.coverImage !== null
       ? article.coverImage
       : null
+  const configuredURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+  const baseURL = configuredURL.endsWith('/') ? configuredURL.slice(0, -1) : configuredURL
+  const canonical = `${baseURL}/articles/${encodeURIComponent(article.slug)}`
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.title,
+    description: article.seo?.description || article.summary || undefined,
+    datePublished: article.publishedAt || undefined,
+    dateModified: article.updatedAt || article.publishedAt || undefined,
+    image: image?.url ? [image.url] : undefined,
+    mainEntityOfPage: canonical,
+    publisher: {
+      '@type': 'Organization',
+      name: 'البوصلة COMPASS',
+    },
+  }
 
   return (
     <main className="site-shell article-shell">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
+        }}
+      />
       <header className="site-header">
         <Link className="brand" href="/" aria-label="البوصلة COMPASS">
           <span className="brand-mark">C</span>
