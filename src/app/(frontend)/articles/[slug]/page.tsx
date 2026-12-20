@@ -34,7 +34,7 @@ async function findArticle(slug: string): Promise<ArticleDocument | null> {
     collection: 'articles',
     where: {
       and: [
-        { slug: { equals: decodeURIComponent(slug) } },
+        { slug: { equals: slug } },
         { _status: { equals: 'published' } },
       ],
     },
