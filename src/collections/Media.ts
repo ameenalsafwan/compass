@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { hasPublishedArticleUsingMedia } from '../lib/published-media-usage'
 import { allowRoles, roleOf, verifiedMediaOrStaff } from '../access/roles'
 
 export const Media: CollectionConfig = {
@@ -85,20 +86,12 @@ export const Media: CollectionConfig = {
         }
 
         if (next?.rightsVerified === false && previous?.rightsVerified === true && previous.id) {
-          const linkedPublishedArticles = await req.payload.find({
-            collection: 'articles',
-            where: {
-              and: [
-                { coverImage: { equals: previous.id } },
-                { _status: { equals: 'published' } },
-              ],
-            },
-            limit: 1,
-            overrideAccess: true,
-            depth: 0,
-          })
+          const isUsedByPublishedArticle = await hasPublishedArticleUsingMedia(
+            req.payload,
+            previous.id,
+          )
 
-          if (linkedPublishedArticles.totalDocs > 0) {
+          if (isUsedByPublishedArticle) {
             throw new Error(
               'Replace or unpublish published articles before revoking this media rights verification.',
             )
@@ -110,20 +103,12 @@ export const Media: CollectionConfig = {
     ],
     beforeDelete: [
       async ({ id, req }) => {
-        const linkedPublishedArticles = await req.payload.find({
-          collection: 'articles',
-          where: {
-            and: [
-              { coverImage: { equals: id } },
-              { _status: { equals: 'published' } },
-            ],
-          },
-          limit: 1,
-          overrideAccess: true,
-          depth: 0,
-        })
+        const isUsedByPublishedArticle = await hasPublishedArticleUsingMedia(
+          req.payload,
+          id,
+        )
 
-        if (linkedPublishedArticles.totalDocs > 0) {
+        if (isUsedByPublishedArticle) {
           throw new Error('Replace or unpublish published articles before deleting this media.')
         }
       },
