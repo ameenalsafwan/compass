@@ -6,13 +6,23 @@ import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical
 import { getPayload } from 'payload'
 import config from '@payload-config'
 
-type CategoryReference = string | number | { id: string | number }\n\ntype RelatedArticle = {\n  id: string | number\n  title: string\n  slug: string\n  summary?: string | null\n}\n\ntype ArticleDocument = {
+type CategoryReference = string | number | { id: string | number }
+
+type RelatedArticle = {
+  id: string | number
+  title: string
+  slug: string
+  summary?: string | null
+}
+
+type ArticleDocument = {
   title: string
   slug: string
   summary?: string | null
   content?: SerializedEditorState | null
   publishedAt?: string | null
   updatedAt?: string | null
+  categories?: CategoryReference[] | null
   coverImage?: {
     url?: string | null
     alt?: string | null
@@ -77,6 +87,31 @@ export default async function ArticlePage({ params }: PageProps) {
   const article = await findArticle(slug)
 
   if (!article) notFound()
+
+  const categoryIDs = (article.categories || [])
+    .map((category) =>
+      typeof category === 'object' && category !== null ? category.id : category,
+    )
+    .filter((id): id is string | number => typeof id === 'string' || typeof id === 'number')
+
+  const payload = await getPayload({ config })
+  const relatedResult = categoryIDs.length
+    ? await payload.find({
+        collection: 'articles',
+        where: {
+          and: [
+            { _status: { equals: 'published' } },
+            { slug: { not_equals: article.slug } },
+            { categories: { contains: categoryIDs[0] } },
+          ],
+        },
+        limit: 3,
+        sort: '-publishedAt',
+        locale: 'ar',
+        depth: 0,
+      })
+    : null
+  const relatedArticles = (relatedResult?.docs || []) as unknown as RelatedArticle[]
 
   const image =
     typeof article.coverImage === 'object' && article.coverImage !== null
