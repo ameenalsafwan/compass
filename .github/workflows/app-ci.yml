@@ -50,6 +50,9 @@ jobs:
           node-version: 26.13.1
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high
       - name: Check TypeScript
         run: pnpm typecheck
       - name: Run unit tests
