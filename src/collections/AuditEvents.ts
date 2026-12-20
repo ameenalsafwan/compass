@@ -11,7 +11,6 @@ export const AuditEvents: CollectionConfig = {
   },
   admin: {
     defaultColumns: ['action', 'targetCollection', 'targetID', 'actorID', 'createdAt'],
-    defaultSort: '-createdAt',
     useAsTitle: 'action',
   },
   fields: [
