@@ -10,15 +10,14 @@ export const AuditEvents: CollectionConfig = {
     delete: () => false,
   },
   admin: {
-    defaultColumns: ['action', 'targetCollection', 'targetID', 'actor', 'createdAt'],
+    defaultColumns: ['action', 'targetCollection', 'targetID', 'actorID', 'createdAt'],
     defaultSort: '-createdAt',
     useAsTitle: 'action',
   },
   fields: [
     {
-      name: 'actor',
-      type: 'relationship',
-      relationTo: 'staff-users',
+      name: 'actorID',
+      type: 'text',
       required: true,
       index: true,
     },
