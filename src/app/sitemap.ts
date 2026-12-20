@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { getPayload } from 'payload'
+import { collectPaginatedDocs } from '@/lib/pagination'
 import config from '@payload-config'
 
 type PublishedArticle = {
@@ -17,10 +18,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const configuredURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
   const baseURL = configuredURL.endsWith('/') ? configuredURL.slice(0, -1) : configuredURL
   const payload = await getPayload({ config })
-  const findAllArticles = async (locale: 'ar' | 'en', fallbackLocale?: false) => {
-    const documents: PublishedArticle[] = []
-    let page = 1
-    while (true) {
+  const findAllArticles = (locale: 'ar' | 'en', fallbackLocale?: false) =>
+    collectPaginatedDocs(async (page) => {
       const result = await payload.find({
         collection: 'articles',
         where: { _status: { equals: 'published' } },
@@ -30,16 +29,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         locale,
         ...(fallbackLocale === undefined ? {} : { fallbackLocale }),
       })
-      documents.push(...(result.docs as unknown as PublishedArticle[]))
-      if (!result.hasNextPage) return documents
-      page += 1
-    }
-  }
+      return { docs: result.docs as unknown as PublishedArticle[], hasNextPage: result.hasNextPage }
+    })
 
-  const findAllCategories = async (locale: 'ar' | 'en') => {
-    const documents: PublishedCategory[] = []
-    let page = 1
-    while (true) {
+  const findAllCategories = (locale: 'ar' | 'en') =>
+    collectPaginatedDocs(async (page) => {
       const result = await payload.find({
         collection: 'categories',
         limit: 1000,
@@ -48,11 +42,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         locale,
         fallbackLocale: false,
       })
-      documents.push(...(result.docs as unknown as PublishedCategory[]))
-      if (!result.hasNextPage) return documents
-      page += 1
-    }
-  }
+      return { docs: result.docs as unknown as PublishedCategory[], hasNextPage: result.hasNextPage }
+    })
+
 
   const [arabicArticles, englishResult, arabicCategoryResult, englishCategoryResult] = await Promise.all([
     findAllArticles('ar'),
