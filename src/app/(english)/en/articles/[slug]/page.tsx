@@ -48,6 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!article) return { title: 'Article not found' }
   const title = article.seo?.title || article.title
   const description = article.seo?.description || article.summary || undefined
+  const image = typeof article.coverImage === 'object' && article.coverImage !== null ? article.coverImage : null
   const payload = await getPayload({ config })
   const arabicVersion = await payload.findByID({
     collection: 'articles',
@@ -63,7 +64,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical, languages: { en: canonical, ...(arabicSlug ? { ar: `${base}/articles/${encodeURIComponent(arabicSlug)}` } : {}) } },
-    openGraph: { title, description, type: 'article', url: canonical },
+    openGraph: {
+      title,
+      description,
+      type: 'article',
+      url: canonical,
+      images: image?.url ? [{ url: image.url, alt: image.alt || title, width: image.width ?? undefined, height: image.height ?? undefined }] : undefined,
+    },
+    twitter: {
+      card: image?.url ? 'summary_large_image' : 'summary',
+      title,
+      description,
+      images: image?.url ? [image.url] : undefined,
+    },
   }
 }
 
