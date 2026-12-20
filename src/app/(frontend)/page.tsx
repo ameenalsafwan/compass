@@ -22,18 +22,28 @@ type ArticleCardData = {
   coverImage?: CoverImage | string | number | null
 }
 
+type HomePageProps = {
+  searchParams: Promise<{ page?: string | string[] }>
+}
+
 export const dynamic = 'force-dynamic'
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: HomePageProps) {
+  const params = await searchParams
+  const rawPage = Array.isArray(params.page) ? params.page[0] : params.page
+  const parsedPage = Number.parseInt(rawPage || '1', 10)
+  const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1
+
   const payload = await getPayload({ config })
   const [result, categoryResult] = await Promise.all([
     payload.find({
-    collection: 'articles',
-    where: { _status: { equals: 'published' } },
-    limit: 12,
-    sort: '-publishedAt',
-    locale: 'ar',
-    depth: 1,
+      collection: 'articles',
+      where: { _status: { equals: 'published' } },
+      limit: 12,
+      page: currentPage,
+      sort: '-publishedAt',
+      locale: 'ar',
+      depth: 1,
     }),
     payload.find({
       collection: 'categories',
@@ -86,7 +96,11 @@ export default async function HomePage() {
         <nav className="category-nav" aria-label="تصفح التصنيفات">
           <span className="category-nav-label">تصفح حسب الموضوع</span>
           {categories.map((category) => (
-            <Link className="category-chip" href={`/categories/${encodeURIComponent(category.slug)}`} key={category.id}>
+            <Link
+              className="category-chip"
+              href={`/categories/${encodeURIComponent(category.slug)}`}
+              key={category.id}
+            >
               {category.name}
             </Link>
           ))}
@@ -99,7 +113,7 @@ export default async function HomePage() {
             <p className="eyebrow">من مكتبة البوصلة</p>
             <h2 id="articles-title">أحدث المقالات</h2>
           </div>
-          <span className="article-count">{articles.length.toLocaleString('ar-SA')} مقالات</span>
+          <span className="article-count">{result.totalDocs.toLocaleString('ar-SA')} مقالات</span>
         </div>
 
         {articles.length > 0 ? (
