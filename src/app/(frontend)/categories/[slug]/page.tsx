@@ -49,10 +49,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const englishVersion = await payload.findByID({ collection: 'categories', id: category.id, locale: 'en', fallbackLocale: false, depth: 0 })
   const englishSlug = typeof englishVersion.slug === 'string' && englishVersion.slug && typeof englishVersion.name === 'string' && englishVersion.name ? englishVersion.slug : null
 
+  const title = category.name
+  const description = category.description || `مقالات ${category.name} من مكتبة البوصلة.`
+  const configuredURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+  const base = configuredURL.endsWith('/') ? configuredURL.slice(0, -1) : configuredURL
+  const canonical = `${base}/categories/${encodeURIComponent(category.slug)}`
+
   return {
-    title: category.name,
-    description: category.description || `مقالات ${category.name} من مكتبة البوصلة.`,
-    alternates: { canonical: `/categories/${encodeURIComponent(category.slug)}`, languages: { ar: `/categories/${encodeURIComponent(category.slug)}`, ...(englishSlug ? { en: `/en/categories/${encodeURIComponent(englishSlug)}` } : {}) } },
+    title,
+    description,
+    alternates: { canonical, languages: { ar: canonical, ...(englishSlug ? { en: `${base}/en/categories/${encodeURIComponent(englishSlug)}` } : {}) } },
+    openGraph: { title, description, type: 'website', url: canonical },
+    twitter: { card: 'summary', title, description },
   }
 }
 

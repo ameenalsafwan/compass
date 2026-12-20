@@ -24,10 +24,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const payload = await getPayload({ config })
   const arabicVersion = await payload.findByID({ collection: 'categories', id: category.id, locale: 'ar', fallbackLocale: false, depth: 0 })
   const arabicSlug = typeof arabicVersion.slug === 'string' && arabicVersion.slug && typeof arabicVersion.name === 'string' && arabicVersion.name ? arabicVersion.slug : null
+  const title = category.name
+  const description = category.description || `Articles about ${category.name} from the COMPASS library.`
+  const configuredURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+  const base = configuredURL.endsWith('/') ? configuredURL.slice(0, -1) : configuredURL
+  const canonical = `${base}/en/categories/${encodeURIComponent(category.slug)}`
+
   return {
-    title: category.name,
-    description: category.description || `Articles about ${category.name} from the COMPASS library.`,
-    alternates: { canonical: `/en/categories/${encodeURIComponent(category.slug)}`, languages: { en: `/en/categories/${encodeURIComponent(category.slug)}`, ...(arabicSlug ? { ar: `/categories/${encodeURIComponent(arabicSlug)}` } : {}) } },
+    title,
+    description,
+    alternates: { canonical, languages: { en: canonical, ...(arabicSlug ? { ar: `${base}/categories/${encodeURIComponent(arabicSlug)}` } : {}) } },
+    openGraph: { title, description, type: 'website', url: canonical },
+    twitter: { card: 'summary', title, description },
   }
 }
 

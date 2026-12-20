@@ -356,3 +356,10 @@
 - أضيفت Twitter Cards من نوع `summary_large_image` عند توفر الغلاف، و`summary` عند غيابه.
 - تبقى مراجعة Search Console وأدوات معاينة المشاركة والتحقق من structured data في بيئة فعلية مفتوحة.
 - ينتظر التغيير فحوص CI.
+
+
+## 34. استكمال metadata لأرشيف التصنيفات
+
+- استُبدلت canonical النسبية في صفحات التصنيفات العربية والإنجليزية بروابط مطلقة مبنية على `NEXT_PUBLIC_SERVER_URL`.
+- أصبحت روابط hreflang المتبادلة مطلقة أيضاً، وأضيفت Open Graph metadata وTwitter summary cards لأرشيف التصنيفات.
+- ينتظر التغيير فحوص CI.
