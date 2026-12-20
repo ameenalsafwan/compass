@@ -1,0 +1,118 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { RichText } from '@payloadcms/richtext-lexical/react'
+import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical'
+import { getPayload } from 'payload'
+import config from '@payload-config'
+
+type ArticleDocument = {
+  title: string
+  slug: string
+  summary?: string | null
+  content?: SerializedEditorState | null
+  publishedAt?: string | null
+  coverImage?: {
+    url?: string | null
+    alt?: string | null
+  } | string | number | null
+  seo?: {
+    title?: string | null
+    description?: string | null
+  }
+}
+
+export const dynamic = 'force-dynamic'
+
+type PageProps = {
+  params: Promise<{ slug: string }>
+}
+
+async function findArticle(slug: string): Promise<ArticleDocument | null> {
+  const payload = await getPayload({ config })
+  const result = await payload.find({
+    collection: 'articles',
+    where: {
+      and: [
+        { slug: { equals: decodeURIComponent(slug) } },
+        { _status: { equals: 'published' } },
+      ],
+    },
+    limit: 1,
+    locale: 'ar',
+    depth: 1,
+  })
+
+  return (result.docs[0] as ArticleDocument | undefined) ?? null
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params
+  const article = await findArticle(slug)
+
+  if (!article) return { title: 'المقال غير موجود' }
+
+  return {
+    title: article.seo?.title || article.title,
+    description: article.seo?.description || article.summary || undefined,
+  }
+}
+
+export default async function ArticlePage({ params }: PageProps) {
+  const { slug } = await params
+  const article = await findArticle(slug)
+
+  if (!article) notFound()
+
+  const image =
+    typeof article.coverImage === 'object' && article.coverImage !== null
+      ? article.coverImage
+      : null
+
+  return (
+    <main className="site-shell article-shell">
+      <header className="site-header">
+        <Link className="brand" href="/" aria-label="البوصلة COMPASS">
+          <span className="brand-mark">C</span>
+          <span>
+            <strong>البوصلة</strong>
+            <small>COMPASS</small>
+          </span>
+        </Link>
+        <Link className="back-link" href="/">العودة إلى المكتبة</Link>
+      </header>
+
+      <article className="article-page">
+        <header className="article-header">
+          <p className="eyebrow">من مكتبة البوصلة</p>
+          <h1>{article.title}</h1>
+          {article.summary ? <p className="article-lead">{article.summary}</p> : null}
+          {article.publishedAt ? (
+            <time className="article-date" dateTime={article.publishedAt}>
+              {new Intl.DateTimeFormat('ar-SA', { dateStyle: 'long' }).format(
+                new Date(article.publishedAt),
+              )}
+            </time>
+          ) : null}
+        </header>
+
+        {image?.url ? (
+          <figure className="article-cover">
+            <img src={image.url} alt={image.alt || article.title} />
+          </figure>
+        ) : null}
+
+        {article.content ? (
+          <div className="rich-content">
+            <RichText data={article.content} />
+          </div>
+        ) : null}
+      </article>
+
+      <footer className="site-footer">
+        <span>البوصلة COMPASS</span>
+        <Link href="/">العودة إلى المكتبة</Link>
+      </footer>
+    </main>
+  )
+}
