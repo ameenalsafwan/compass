@@ -122,6 +122,18 @@ export default async function CategoryPage({ params }: PageProps) {
             </div>
           </div>
         )}
+
+        {result.totalPages > 1 ? (
+          <nav className="pagination" aria-label="صفحات التصنيف">
+            {result.hasPrevPage ? (
+              <Link href={`/categories/${encodeURIComponent(category.slug)}?page=${result.prevPage}`}>الأحدث</Link>
+            ) : <span aria-disabled="true">الأحدث</span>}
+            <span>صفحة {result.page} من {result.totalPages}</span>
+            {result.hasNextPage ? (
+              <Link href={`/categories/${encodeURIComponent(category.slug)}?page=${result.nextPage}`}>الأقدم</Link>
+            ) : <span aria-disabled="true">الأقدم</span>}
+          </nav>
+        ) : null}
       </section>
 
       <footer className="site-footer">
