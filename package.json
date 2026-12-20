@@ -35,5 +35,12 @@
   "engines": {
     "node": ">=26.13.1",
     "pnpm": ">=10 <11"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "sharp",
+      "esbuild",
+      "unrs-resolver"
+    ]
   }
 }
