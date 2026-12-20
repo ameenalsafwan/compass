@@ -6,9 +6,11 @@ import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { getPublishedTranslationSlug } from '@/lib/article-locales'
+import { toSafeHttpUrl } from '@/lib/external-url'
 
 type CategoryReference = string | number | { id: string | number }
 type RelatedArticle = { id: string | number; title: string; slug: string; summary?: string | null }
+type ArticleSource = { label?: string | null; url?: string | null; accessedAt?: string | null }
 type Article = {
   id: string | number
   title: string
@@ -18,6 +20,7 @@ type Article = {
   publishedAt?: string | null
   updatedAt?: string | null
   categories?: CategoryReference[] | null
+  sources?: ArticleSource[] | null
   coverImage?: { url?: string | null; alt?: string | null } | string | number | null
   seo?: { title?: string | null; description?: string | null }
 }
@@ -97,6 +100,7 @@ export default async function EnglishArticlePage({ params }: Props) {
       })
     : null
   const relatedArticles = (relatedResult?.docs || []) as unknown as RelatedArticle[]
+  const sources = (article.sources || []).map((source) => ({ ...source, safeUrl: toSafeHttpUrl(source.url) }))
   const image = typeof article.coverImage === 'object' && article.coverImage !== null ? article.coverImage : null
   const base = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\/$/, '')
   const canonical = `${base}/en/articles/${encodeURIComponent(article.slug)}`
@@ -140,6 +144,19 @@ export default async function EnglishArticlePage({ params }: Props) {
                 </article>
               ))}
             </div>
+          </section>
+        ) : null}
+        {sources.length > 0 ? (
+          <section className="related-articles" aria-labelledby="sources-title">
+            <h2 id="sources-title">Sources and references</h2>
+            <ol className="related-list">
+              {sources.map((source, index) => (
+                <li className="related-item" key={`${source.label || 'source'}-${index}`}>
+                  {source.safeUrl ? <a className="article-source-link" href={source.safeUrl} target="_blank" rel="noopener noreferrer">{source.label || source.safeUrl}</a> : <span>{source.label || 'Reference without a valid URL'}</span>}
+                  {source.accessedAt ? <time className="article-source-date" dateTime={source.accessedAt}>Accessed: {new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(new Date(source.accessedAt))}</time> : null}
+                </li>
+              ))}
+            </ol>
           </section>
         ) : null}
       </article>
