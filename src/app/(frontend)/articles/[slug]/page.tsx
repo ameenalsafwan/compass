@@ -43,7 +43,7 @@ async function findArticle(slug: string): Promise<ArticleDocument | null> {
     depth: 1,
   })
 
-  return (result.docs[0] as ArticleDocument | undefined) ?? null
+  return (result.docs[0] as unknown as ArticleDocument | undefined) ?? null
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
