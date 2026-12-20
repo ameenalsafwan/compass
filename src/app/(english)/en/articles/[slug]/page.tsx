@@ -7,6 +7,8 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { getPublishedTranslationSlug } from '@/lib/article-locales'
 
+type CategoryReference = string | number | { id: string | number }
+type RelatedArticle = { id: string | number; title: string; slug: string; summary?: string | null }
 type Article = {
   id: string | number
   title: string
@@ -15,6 +17,7 @@ type Article = {
   content?: SerializedEditorState | null
   publishedAt?: string | null
   updatedAt?: string | null
+  categories?: CategoryReference[] | null
   coverImage?: { url?: string | null; alt?: string | null } | string | number | null
   seo?: { title?: string | null; description?: string | null }
 }
@@ -73,6 +76,27 @@ export default async function EnglishArticlePage({ params }: Props) {
     depth: 0,
   })
   const arabicSlug = getPublishedTranslationSlug(arabicVersion)
+  const categoryIDs = (article.categories || [])
+    .map((category) => typeof category === 'object' && category !== null ? category.id : category)
+    .filter((id): id is string | number => typeof id === 'string' || typeof id === 'number')
+  const relatedResult = categoryIDs.length
+    ? await payload.find({
+        collection: 'articles',
+        where: {
+          and: [
+            { _status: { equals: 'published' } },
+            { slug: { not_equals: article.slug } },
+            { categories: { contains: categoryIDs[0] } },
+          ],
+        },
+        limit: 3,
+        sort: '-publishedAt',
+        locale: 'en',
+        fallbackLocale: false,
+        depth: 0,
+      })
+    : null
+  const relatedArticles = (relatedResult?.docs || []) as unknown as RelatedArticle[]
   const image = typeof article.coverImage === 'object' && article.coverImage !== null ? article.coverImage : null
   const base = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000').replace(/\/$/, '')
   const canonical = `${base}/en/articles/${encodeURIComponent(article.slug)}`
@@ -105,6 +129,19 @@ export default async function EnglishArticlePage({ params }: Props) {
         </header>
         {image?.url ? <figure className="article-cover"><img src={image.url} alt={image.alt || article.title} /></figure> : null}
         {article.content ? <div className="rich-content"><RichText data={article.content} /></div> : null}
+        {relatedArticles.length > 0 ? (
+          <section className="related-articles" aria-labelledby="related-title">
+            <h2 id="related-title">You may also like</h2>
+            <div className="related-list">
+              {relatedArticles.map((related) => (
+                <article className="related-item" key={related.id}>
+                  <h3><Link href={`/en/articles/${encodeURIComponent(related.slug)}`}>{related.title}</Link></h3>
+                  {related.summary ? <p>{related.summary}</p> : null}
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </article>
       <footer className="site-footer"><span>COMPASS</span><Link href="/en">Back to library</Link></footer>
     </main>
