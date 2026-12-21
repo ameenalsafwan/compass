@@ -269,3 +269,5 @@
 
 
 - 2026-12-21 | أضيف تعويض adapter السحابي في PR #77 برقعة Payload plugin 3.97.0: تنتظر كل عمليات upload الشقيقة، ويمنع فشل أي منها تحديث metadata، ثم يحذف الكائنات الجديدة عبر handleDelete مع حماية مفاتيح previousDoc. اختبارات fake adapter تغطي الرفع الجزئي وفشل metadata وتعارض المفاتيح وفشل حذف القديم، ورفض التصادم مع مفتاح سابق قبل الكتابة، وعزل Payload proxy بين الطلبات. اجتاز CI الكامل على الرأس `49e2589c97121fc17dfdfc7f28a73512413a551d`، ودُمج في `main` بالالتزام `0ab4e3512a8d5fccc7321b3fbcb35758e37af79b`. بقيت إعادة المحاولة الدائمة، والانقطاع، والتحقق مع مزود فعلي، وLocal API.
+
+- 2026-12-21 | أضيف Playwright 1.66.1 وChromium browser smoke workflow يغطي admin login، Articles editor، Media upload وحقوقه، ونشر/عرض مقال عام بصورته. الاختبار يثبت CSP baseline ويلتقط CSP violations وsame-origin failures وGoogle Fonts وJSON-LD. انتظار CI قبل اعتبار التغطية مكتملة؛ تشديد CSP وreport-only ما زالا مؤجلين.
