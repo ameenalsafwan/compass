@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { access } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import test from 'node:test'
 import { REST_DELETE, REST_GET, REST_PATCH, REST_POST, REST_PUT } from '@payloadcms/next/routes'
@@ -278,6 +280,54 @@ test('media rights are enforced through the Payload REST handlers', async () => 
       assert.ok(loginBody.token, `Expected a JWT for the ${role} account`)
       tokens.set(role, loginBody.token)
     }
+
+    const oversizedFilename = `oversized-${suffix}.png`
+    const oversizedForm = new FormData()
+    oversizedForm.append(
+      'file',
+      new File(
+        [new Uint8Array(20 * 1024 * 1024 + 1)],
+        oversizedFilename,
+        { type: 'image/png' },
+      ),
+    )
+    oversizedForm.append(
+      '_payload',
+      JSON.stringify({
+        rightsHolder: 'Compass integration test',
+        licenseName: 'Test license',
+        licenseEvidence: 'Synthetic oversized upload fixture',
+        rightsVerified: false,
+      }),
+    )
+    const oversizedUpload = await invoke('POST', 'media', {
+      method: 'POST',
+      headers: { authorization: `JWT ${tokens.get('publisher')!}` },
+      body: oversizedForm,
+    })
+    assert.equal(
+      oversizedUpload.status,
+      413,
+      `Expected an oversized media upload to be rejected: ${await oversizedUpload.clone().text()}`,
+    )
+
+    const oversizedRecord = await payload.find({
+      collection: 'media',
+      where: { filename: { equals: oversizedFilename } },
+      limit: 1,
+      overrideAccess: true,
+    })
+    assert.equal(oversizedRecord.totalDocs, 0, 'Oversized uploads must not create media records')
+
+    const mediaCollection = payload.config.collections.find(
+      (collection) => collection.slug === 'media',
+    )
+    assert.ok(mediaCollection?.upload && typeof mediaCollection.upload === 'object')
+    const oversizedFilePath = resolve(mediaCollection.upload.staticDir!, oversizedFilename)
+    await assert.rejects(
+      access(oversizedFilePath),
+      'Oversized uploads must not leave a partial file on disk',
+    )
 
     const spoofedDate = '2001-01-01T00:00:00.000Z'
 
