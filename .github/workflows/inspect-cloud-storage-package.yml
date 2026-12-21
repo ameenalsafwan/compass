@@ -1,0 +1,25 @@
+name: Inspect pinned cloud-storage package
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/inspect-cloud-storage-package.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download pinned package
+        run: |
+          ARCHIVE="$(npm pack @payloadcms/plugin-cloud-storage@3.97.0 --silent)"
+          mkdir -p package-extract
+          tar -xzf "$ARCHIVE" -C package-extract package/dist/index.js package/dist/plugin.js package/dist/hooks/afterChange.js
+          echo "===== dist/index.js ====="
+          cat package-extract/package/dist/index.js
+          echo "===== dist/plugin.js references ====="
+          grep -n -E "cloudStoragePlugin|adapter =|getAfterChangeHook|return \{" package-extract/package/dist/plugin.js
+          echo "===== dist/hooks/afterChange.js head ====="
+          sed -n '1,20p' package-extract/package/dist/hooks/afterChange.js
