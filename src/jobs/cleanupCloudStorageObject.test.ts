@@ -10,13 +10,16 @@ type TestAdapter = {
   handleDelete: (args: Record<string, unknown>) => Promise<void>
 }
 
-function registerAdapter(adapter?: TestAdapter): void {
+function registerAdapter(
+  adapter?: TestAdapter,
+  collection: CollectionConfig = { slug: 'media' } as CollectionConfig,
+): void {
   const runtime = globalThis as unknown as Record<PropertyKey, unknown>
   const registry = new Map<string, { adapter: TestAdapter; collection: CollectionConfig }>()
   if (adapter) {
     registry.set('media', {
       adapter,
-      collection: { slug: 'media' } as CollectionConfig,
+      collection,
     })
   }
   runtime[registryKey] = registry
@@ -78,7 +81,7 @@ test('deletes an unreferenced object using the registered provider adapter and e
     },
   }
   const collection = { slug: 'media' } as CollectionConfig
-  registerAdapter(adapter)
+  registerAdapter(adapter, collection)
   const { req } = makeRequest([])
 
   const result = await runCloudStorageCleanup({ input, req })
@@ -89,8 +92,7 @@ test('deletes an unreferenced object using the registered provider adapter and e
   assert.equal(deleteCalls[0].storageFilePath, input.storageFilePath)
   assert.deepEqual(deleteCalls[0].doc, { id: input.mediaId })
   assert.equal(deleteCalls[0].req, req)
-  assert.notEqual(deleteCalls[0].collection, undefined)
-  assert.notEqual(collection, undefined)
+  assert.equal(deleteCalls[0].collection, collection)
 })
 
 test('fails and leaves the durable job retryable when the adapter is not registered', async () => {
