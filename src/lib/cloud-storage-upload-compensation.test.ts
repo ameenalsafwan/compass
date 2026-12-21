@@ -275,18 +275,16 @@ test('persists cleanup jobs before upload and removes them in the media transact
   )
 })
 
-test('does not delete new objects when deleting previous objects fails during an update', async () => {
+test('defers deletion of replaced S3 objects until the durable cleanup job checks committed media references', async () => {
   const deleteCalls: DeleteCall[] = []
-  const { req } = makeRequest()
+  const { req, queuedJobs, deletedJobs } = makeRequest()
   const adapter = {
+    name: 's3',
     handleUpload: async ({ file }: { file: { filename: string } }) => ({
       objectId: file.filename,
     }),
     handleDelete: async ({ filename, storageFilePath }: DeleteCall) => {
       deleteCalls.push({ filename, storageFilePath })
-      if (filename === 'old.png') {
-        throw new Error('controlled previous-object deletion failure')
-      }
     },
   }
   const previousDoc = {
@@ -294,13 +292,21 @@ test('does not delete new objects when deleting previous objects fails during an
     sizes: {},
   }
 
-  await assert.rejects(
-    makeHook(adapter, req, 'update', previousDoc),
-    /controlled previous-object deletion failure/,
-  )
+  await makeHook(adapter, req, 'update', previousDoc)
 
-  assert.deepEqual(
-    deleteCalls.map((call) => call.filename),
-    ['old.png'],
-  )
+  assert.deepEqual(deleteCalls, [])
+  assert.equal(queuedJobs.length, 4)
+  assert.equal(deletedJobs.length, 3)
+  const oldObjectJob = queuedJobs.map((args) => args as {
+    task: string
+    input: { filename: string; mediaId: string; storageFilePath: string }
+    queue: string
+    waitUntil: Date
+  }).find((job) => job.input.filename === 'old.png')
+  assert.ok(oldObjectJob)
+  assert.equal(oldObjectJob.task, 'cleanupCloudStorageObject')
+  assert.equal(oldObjectJob.input.mediaId, 'media-record-1')
+  assert.equal(oldObjectJob.input.storageFilePath, 'media/old.png')
+  assert.equal(oldObjectJob.queue, 'storage-cleanup')
+  assert.ok(oldObjectJob.waitUntil.getTime() > Date.now() + 23 * 60 * 60 * 1000)
 })
