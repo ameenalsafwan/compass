@@ -61,7 +61,6 @@ async function main(): Promise<void> {
       'DROP TABLE IF EXISTS backup_restore_smoke; CREATE TABLE backup_restore_smoke (id integer PRIMARY KEY, marker text NOT NULL); INSERT INTO backup_restore_smoke (id, marker) VALUES (1, \'restored-row\')',
     ], source.env)
 
-    await writeFile(path.join(temporaryDirectory, 'seed.tmp'), 'seed')
     await mkdir(mediaDirectory)
     await writeFile(path.join(mediaDirectory, 'synthetic-media.bin'), mediaPayload)
 
