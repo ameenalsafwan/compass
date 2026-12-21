@@ -635,3 +635,13 @@
 - يجمع الاختبار CSP response headers و`securitypolicyviolation` وpage errors وsame-origin request/server failures وطلبات Google Fonts وأصل صورة Payload.
 - أضيف `.github/workflows/browser-smoke.yml` بمخدم PostgreSQL مؤقت وأسرار عشوائية خاصة بالـCI، ولا يعتمد على مزود تخزين أو تقرير خارجي. أضيفت مخرجات Playwright إلى `.gitignore`.
 - لا تتغير رؤوس CSP ولا يضاف report-only؛ الاختبار يثبت baseline الحالي فقط. اجتازت Application CI وDocumentation validation وSecret scanning وBrowser smoke على الرأس e14a52b5c621cce94f96b3a712f54ebac72f6061. لا يثبت ذلك سلامة سياسة أشد؛ تبقى أي إضافة لـscript-src/style-src أو report-only مشروطة باختبار مرشح مستقل واعتماد collector وretention.
+
+## 71. Durable S3 orphan cleanup through Payload Jobs
+
+- Added a pinned `@payloadcms/plugin-cloud-storage@3.97.0` patch that registers `cloud-storage-cleanup-{collection}` for S3-backed, non-versioned collections while preserving existing Payload job tasks.
+- Before each server-side S3 upload, the hook queues a delayed cleanup job 24 hours ahead without passing the active request. Payload therefore persists the job using a separate Local API request/transaction. If queuing fails, the upload is aborted before `adapter.handleUpload` writes the object.
+- The task re-reads the current media document, recomputes the original and generated-size object keys with Payload's own path helpers, and deletes only when the exact key is no longer referenced. Replaced old keys are queued for the same delayed check instead of being deleted inside the upload transaction.
+- The task retries five times with exponential backoff; completed jobs are deleted by Payload's default `deleteJobOnComplete` behavior. The task is closure-bound to the same generated S3 adapter instance used by the storage plugin.
+- This covers S3 uploads through HTTP and Local API, rollback, failed metadata persistence, and process interruption after the independent job is queued. Media is not versioned; versioned collections are intentionally excluded. Direct `clientUploads` is not enabled in the current Media configuration.
+- Payload's `GET /api/payload-jobs/run` endpoint is already protected by `jobs.access.run` using administrator/publisher access or `CRON_SECRET`. `jobs.autoRun` remains disabled; an external scheduler must invoke the endpoint. No hosting provider or scheduler has been selected.
+- Validation is pending: frozen dependency install (including patch application), TypeScript, unit/integration tests, application build, documentation validation, and secret scanning. Do not merge until all pass.
