@@ -1,0 +1,119 @@
+diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
+--- a/dist/hooks/afterChange.js
++++ b/dist/hooks/afterChange.js
+@@ -12,1 +12,1 @@
+-export const getAfterChangeHook = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
++const getAfterChangeHookUnsafe = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
+@@ -157,1 +157,111 @@
+-//# sourceMappingURL=afterChange.js.map
++export const getAfterChangeHook = (options)=>async (args)=>{
++    const { adapter, collection, collectionPrefix, useCompositePrefixes } = options;
++    const { doc, operation, previousDoc, req } = args;
++    if (req.context?.skipCloudStorage) {
++        return getAfterChangeHookUnsafe(options)(args);
++    }
++    const previousKeys = new Set();
++    if (previousDoc && operation === 'update') {
++        const previousFilenames = [];
++        if (typeof previousDoc?.filename === 'string') {
++            previousFilenames.push(previousDoc.filename);
++        }
++        if (typeof previousDoc.sizes === 'object') {
++            previousFilenames.push(...Object.values(previousDoc?.sizes || {}).map((resizedFileData)=>resizedFileData?.filename));
++        }
++        for (const filename of previousFilenames) {
++            if (typeof filename === 'string' && filename.length > 0) {
++                previousKeys.add(buildStoragePathData({
++                    collectionPrefix,
++                    docPrefix: getObjectFolder(previousDoc),
++                    filename,
++                    useCompositePrefixes
++                }).storageFilePath);
++            }
++        }
++    }
++    const state = {
++        doc: { ...doc },
++        files: [],
++        errors: [],
++        metadataResults: [],
++        nextUploadIndex: 0,
++        safeToDelete: true
++    };
++    const wrappedAdapter = Object.create(adapter);
++    wrappedAdapter.handleUpload = async (uploadArgs) => {
++        const { file, storageFilePath } = uploadArgs;
++        const uploadIndex = state.nextUploadIndex++;
++        if (
++            !previousKeys.has(storageFilePath) &&
++            !state.files.some((item)=>item.storageFilePath === storageFilePath)
++        ) {
++            state.files.push({ filename: file.filename, storageFilePath });
++        }
++        try {
++            const result = await adapter.handleUpload(uploadArgs);
++            if (result && typeof result === 'object') {
++                const metadata = { ...result };
++                delete metadata.prefix;
++                delete metadata._objectKey;
++                state.metadataResults[uploadIndex] = metadata;
++            }
++            return result;
++        } catch (error) {
++            state.errors.push(error);
++            return { __compassUploadFailure: true };
++        }
++    };
++    wrappedAdapter.handleDelete = async (deleteArgs) => {
++        state.safeToDelete = false;
++        return adapter.handleDelete(deleteArgs);
++    };
++    const originalUpdate = req.payload.update;
++    req.payload.update = async (...updateArgs) => {
++        if (state.errors.length > 0) {
++            throw state.errors[0];
++        }
++        return originalUpdate.apply(req.payload, updateArgs);
++    };
++    try {
++        const result = await getAfterChangeHookUnsafe({
++            ...options,
++            adapter: wrappedAdapter
++        })(args);
++        if (state.errors.length > 0) {
++            throw state.errors[0];
++        }
++        return result;
++    } catch (error) {
++        for (const metadata of state.metadataResults) {
++            if (metadata) {
++                Object.assign(state.doc, metadata);
++            }
++        }
++        if (state.safeToDelete && state.files.length > 0) {
++            const cleanupResults = await Promise.allSettled(
++                state.files.map(async (file) => {
++                    await adapter.handleDelete({
++                        collection,
++                        doc: state.doc,
++                        filename: file.filename,
++                        req,
++                        storageFilePath: file.storageFilePath
++                    });
++                })
++            );
++            for (const cleanupResult of cleanupResults) {
++                if (cleanupResult.status === 'rejected') {
++                    req.payload.logger.error({
++                        err: cleanupResult.reason,
++                        msg: 'Failed to compensate a cloud-storage upload after an operation error.'
++                    });
++                }
++            }
++        }
++        throw error;
++    } finally {
++        req.payload.update = originalUpdate;
++    }
++};
++//# sourceMappingURL=afterChange.js.map
