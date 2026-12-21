@@ -742,6 +742,7 @@ test('media rights are enforced through the Payload REST handlers', async () => 
       'GET',
       `media/${editorMedia.id}`,
       tokens.get('administrator')!,
+      null,
     )
     assert.equal(unchangedEditorMedia.status, 200, await unchangedEditorMedia.clone().text())
     const unchangedEditorDoc = await responseDocument(unchangedEditorMedia)
