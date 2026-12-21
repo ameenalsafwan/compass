@@ -289,9 +289,9 @@ async function assertDatabaseIsEmpty(connection: PgConnection): Promise<void> {
       EXISTS (
         SELECT 1
         FROM pg_class AS relation
-        JOIN pg_namespace AS schema ON schema.oid = relation.relnamespace
-        WHERE schema.nspname NOT IN ('pg_catalog', 'information_schema')
-          AND schema.nspname NOT LIKE 'pg_toast%'
+        JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND namespace.nspname NOT LIKE 'pg_toast%'
       )
       OR EXISTS (
         SELECT 1
