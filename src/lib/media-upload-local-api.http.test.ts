@@ -8,7 +8,7 @@ import { getPayload } from 'payload'
 
 import config from '../payload.config'
 
-test('Local API upload rollback leaves durable cleanup jobs that remove written files', async (t) => {
+test('Local API upload rollback leaves durable cleanup jobs for written files', async (t) => {
   const payload = await getPayload({ config })
   const mediaCollection = payload.collections.media.config
   const upload = mediaCollection.upload
@@ -20,7 +20,6 @@ test('Local API upload rollback leaves durable cleanup jobs that remove written 
 
   const suffix = randomUUID()
   const filename = `local-api-rollback-${suffix}.png`
-  const staticDir = path.resolve(upload.staticDir || mediaCollection.slug)
   const hooks = mediaCollection.hooks as unknown as {
     afterChange: Array<(args: { req: { context: Record<string, unknown> } }) => Promise<unknown>>
   }
@@ -68,7 +67,6 @@ test('Local API upload rollback leaves durable cleanup jobs that remove written 
       /Synthetic Local API afterChange rollback/,
     )
 
-    const filenameBase = filename.replace(/\\.[^.]+$/, '')
     const queued = await payload.find({
       collection: 'payload-jobs',
       where: { queue: { equals: 'storage-cleanup' } },
