@@ -239,7 +239,6 @@ function databaseIdentity(databaseUrl: string): string {
     url.protocol,
     url.hostname.toLowerCase(),
     url.port || '5432',
-    decodeURIComponent(url.username),
     decodeURIComponent(url.pathname.replace(/^\\//, '')),
   ].join('|')
 }
