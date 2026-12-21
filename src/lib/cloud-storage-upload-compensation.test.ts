@@ -46,7 +46,7 @@ const loadAfterChangeHook = async () => {
 
 const loadCloudStoragePlugin = async () => {
   const module = await import(pathToFileURL(cloudStorageEntry).href)
-  return module.cloudStoragePlugin as (options: never) => (config: never) => any
+  return module.cloudStoragePlugin as (options: unknown) => (config: unknown) => any
 }
 
 const makeDoc = (filename = 'original.png') => ({
