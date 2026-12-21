@@ -310,3 +310,34 @@ test('defers deletion of replaced S3 objects until the durable cleanup job check
   assert.equal(oldObjectJob.queue, 'storage-cleanup')
   assert.ok(oldObjectJob.waitUntil.getTime() > Date.now() + 23 * 60 * 60 * 1000)
 })
+
+test('preserves fail-closed cleanup behavior for non-S3 adapters when deleting a previous object fails', async () => {
+  const deleteCalls: DeleteCall[] = []
+  const { req } = makeRequest()
+  const adapter = {
+    name: 'gcs',
+    handleUpload: async ({ file }: { file: { filename: string } }) => ({
+      objectId: file.filename,
+    }),
+    handleDelete: async ({ filename, storageFilePath }: DeleteCall) => {
+      deleteCalls.push({ filename, storageFilePath })
+      if (filename === 'old.png') {
+        throw new Error('controlled previous-object deletion failure')
+      }
+    },
+  }
+  const previousDoc = {
+    ...makeDoc('old.png'),
+    sizes: {},
+  }
+
+  await assert.rejects(
+    makeHook(adapter, req, 'update', previousDoc),
+    /controlled previous-object deletion failure/,
+  )
+
+  assert.deepEqual(
+    deleteCalls.map((call) => call.filename),
+    ['old.png'],
+  )
+})
