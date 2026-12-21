@@ -647,7 +647,7 @@
 ## 72. طابور تنظيف cloud دائم — 2026-12-21
 
 - أضيفت مهمة `cleanupCloudStorageObject` إلى Payload Jobs مع queue باسم `storage-cleanup` و8 محاولات بتراجع أسي يبدأ من 60 ثانية، وconcurrency key على `storageFilePath`.
-- قبل كل `adapter.handleUpload` ينشأ Job مستقل مع مهلة 15 دقيقة. إذا تعذر حفظ Job، لا يبدأ رفع الكائن.
+- قبل كل `adapter.handleUpload` ينشأ Job مستقل مع مهلة أمان 24 ساعة. إذا تعذر حفظ Job، لا يبدأ رفع الكائن.
 - بعد نجاح hook/metadata يحذف الغلاف Jobs داخل معاملة media نفسها؛ إذا تراجعت المعاملة يبقى Job. عند فشل الرفع يحاول حذفاً فورياً، ويحذف Job فقط إذا نجح التعويض؛ وإلا يبقى في الطابور.
 - مهمة التنظيف تفحص `filename` و`sizes.card.filename` و`sizes.wide.filename` قبل حذف المفتاح؛ أي تطابق يوقف الحذف بشكل محافظ. تستخدم adapter المسجل من plugin runtime دون حفظ credentials أو adapter في job input.
 - اختبارات fake adapter تغطي queue-before-upload، وحذف المهمة بعد النجاح، وبقاء المهمة عند فشل التعويض، وفحص المراجع؛ اختبار PostgreSQL يثبت أن حذف Job داخل معاملة يتراجع مع rollback ويثبت مع commit.
