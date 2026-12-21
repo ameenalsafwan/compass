@@ -301,51 +301,51 @@ async function assertDatabaseIsEmpty(connection: PgConnection): Promise<void> {
       )
       OR EXISTS (
         SELECT 1
-        FROM pg_proc AS procedure
-        JOIN pg_namespace AS namespace ON namespace.oid = procedure.pronamespace
+        FROM pg_proc AS p
+        JOIN pg_namespace AS namespace ON namespace.oid = p.pronamespace
         WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
       )
       OR EXISTS (
         SELECT 1
-        FROM pg_type AS type
+        FROM pg_type AS t
         JOIN pg_namespace AS namespace ON namespace.oid = type.typnamespace
         WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-          AND type.typtype IN ('b', 'c', 'd', 'e', 'r', 'm')
+          AND t.typtype IN ('b', 'c', 'd', 'e', 'r', 'm')
       )
       OR EXISTS (
         SELECT 1
-        FROM pg_extension AS extension
-        JOIN pg_namespace AS namespace ON namespace.oid = extension.extnamespace
+        FROM pg_extension AS e
+        JOIN pg_namespace AS namespace ON namespace.oid = e.extnamespace
         WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
       )
       OR EXISTS (
         SELECT 1
-        FROM pg_operator AS operator
-        JOIN pg_namespace AS namespace ON namespace.oid = operator.oprnamespace
+        FROM pg_operator AS o
+        JOIN pg_namespace AS namespace ON namespace.oid = o.oprnamespace
         WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
       )
       OR EXISTS (
         SELECT 1
-        FROM pg_opclass AS operator_class
-        JOIN pg_namespace AS namespace ON namespace.oid = operator_class.opcnamespace
+        FROM pg_opclass AS oc
+        JOIN pg_namespace AS namespace ON namespace.oid = oc.opcnamespace
         WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
       )
       OR EXISTS (
         SELECT 1
-        FROM pg_opfamily AS operator_family
-        JOIN pg_namespace AS namespace ON namespace.oid = operator_family.opfnamespace
+        FROM pg_opfamily AS ofam
+        JOIN pg_namespace AS namespace ON namespace.oid = ofam.opfnamespace
         WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
       )
       OR EXISTS (
         SELECT 1
-        FROM pg_conversion AS conversion
-        JOIN pg_namespace AS namespace ON namespace.oid = conversion.connamespace
+        FROM pg_conversion AS conv
+        JOIN pg_namespace AS namespace ON namespace.oid = conv.connamespace
         WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
       )
       OR EXISTS (
         SELECT 1
-        FROM pg_collation AS collation
-        JOIN pg_namespace AS namespace ON namespace.oid = collation.collnamespace
+        FROM pg_collation AS coll
+        JOIN pg_namespace AS namespace ON namespace.oid = coll.collnamespace
         WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
       )
       THEN 'not-empty' ELSE 'empty' END`,
