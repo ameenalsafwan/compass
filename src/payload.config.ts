@@ -13,6 +13,7 @@ import { Media } from './collections/Media'
 import { StaffUsers } from './collections/StaffUsers'
 import { roleOf } from './access/roles'
 import { assertProductionEnvironment } from './lib/runtime-env'
+import { uploadPolicy } from './lib/upload-policy'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -81,6 +82,7 @@ export default buildConfig({
   plugins: storagePlugins,
   secret: process.env.PAYLOAD_SECRET || '',
   sharp,
+  upload: uploadPolicy,
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
