@@ -73,6 +73,13 @@ Use Playwright with Chromium for browser-level smoke coverage of:
 
 Capture browser console errors, failed requests, and `securitypolicyviolation` events while asserting the current baseline header. This validates the current application before a separate, reviewed report-only candidate is considered. The smoke suite does not itself prove that a stricter `script-src` is safe.
 
+## Browser smoke implementation
+
+A Playwright 1.66.1 / Chromium suite is added in `playwright.config.ts` and `e2e/csp-browser-smoke.spec.ts`, with a dedicated PostgreSQL-backed workflow at `.github/workflows/browser-smoke.yml`. It exercises admin login, Articles editor navigation, Media upload with rights metadata, and public article rendering with the uploaded image. It asserts the current CSP header, records Google Fonts origins, checks the media origin, and captures `securitypolicyviolation`, same-origin request failures, server errors, and page errors. It also verifies the inline JSON-LD block is present. CI validation is pending for this change.
+
+This establishes compatibility evidence for the current baseline; it does not prove that a stricter `script-src` or `style-src` is safe.
+
+
 ## Source files reviewed
 
 - `next.config.ts`
