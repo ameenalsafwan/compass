@@ -19,5 +19,5 @@ test('esbuild-kit core utils transform works with the patched esbuild dependency
 
   const result = await transform('const value: number = 42', '/tmp/compass-esbuild-override-fixture.ts')
 
-  assert.match(result.code, /const value = 42/)
+  assert.match(result.code, /const value\\s*=\\s*42/)
 })
