@@ -66,6 +66,7 @@ test('Local API upload rollback leaves durable cleanup jobs that remove written 
       /Synthetic Local API afterChange rollback/,
     )
 
+    const filenameBase = filename.replace(/\\.[^.]+$/, '')
     const queued = await payload.find({
       collection: 'payload-jobs',
       where: { queue: { equals: 'storage-cleanup' } },
@@ -76,10 +77,10 @@ test('Local API upload rollback leaves durable cleanup jobs that remove written 
     const relevantJobs = queued.docs.filter((job) => {
       const input = job.input as { filename?: string; staticDir?: string } | undefined
       return input?.staticDir === (upload.staticDir || mediaCollection.slug) &&
-        (input.filename === filename || input.filename?.startsWith(`${filename}-`))
+        (input.filename === filename || input.filename?.startsWith(`${filenameBase}-`))
     })
 
-    assert.ok(relevantJobs.length >= 1, 'Local API rollback should leave cleanup jobs persisted')
+    assert.equal(relevantJobs.length, 3, 'Local API rollback should leave original and resized cleanup jobs persisted')
     for (const job of relevantJobs) {
       const input = job.input as { filename: string; staticDir: string }
       const filePath = path.resolve(input.staticDir, input.filename)
