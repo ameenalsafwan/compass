@@ -47,7 +47,7 @@
 
 أُصلح سباق الكتابة المحلية في PR #61 (`02bb1cb50e6a0ec17a819b84e30082aabddc4543`) برقعة pnpm دقيقة لـ`payload@3.97.0` تستهدف الملف المنشور `dist/uploads/uploadFiles.js`: تنتظر `Promise.allSettled` انتهاء جميع عمليات الكتابة قبل إظهار `FileUploadError`. أضيف اختبار حتمي بكتابة بطيئة محكومة وكتابة شقيقة فاشلة وثالثة ناجحة، ويثبت أن وعد الرفع لا يرفض قبل اكتمال الكتابة البطيئة. اجتاز CI: frozen install، تدقيق الإنتاج، TypeScript، الاختبارات، بناء الإنتاج، فحص الوثائق وفحص الأسرار. وبذلك يبدأ تعويض `afterError` بعد انتهاء كتابات الملفات بدلاً من أن تتسابق معها.
 
-وعولج أيضاً سباق التخزين السحابي في PR #66 برقعة محدودة لـ`@payloadcms/plugin-cloud-storage@3.97.0`. يلتقط الغلاف أخطاء `GeneratedAdapter.handleUpload` ويجعل كل عملية شقيقة تستقر قبل إظهار الفشل؛ ثم يمنع تحديث metadata عند فشل الرفع، ويستدعي `adapter.handleDelete` لتعويض مفاتيح الكائنات الجديدة التي بدأت محاولات رفعها. ويطبق حماية مفاتيح `previousDoc` حتى لا يحذف كائناً لا يزال السجل السابق يشير إليه. إذا بدأ حذف الكائنات السابقة ثم فشل، لا يحذف الغلاف الكائنات الجديدة، تجنباً لتفاقم rollback بعد حذف جزئي للقديمة. اختبارات fake adapter حتمية تغطي كتابة بطيئة مع فشل شقيق، وفشل تحديث metadata، وتعارض المفتاح السابق، وفشل حذف الكائن القديم. نجحت Application CI (التثبيت المجمد وتطبيق الرقعة، تدقيق الإنتاج، TypeScript، الاختبارات، البناء) وفحوص الوثائق والأسرار.
+وعولج أيضاً سباق التخزين السحابي في PR #76 برقعة محدودة لـ`@payloadcms/plugin-cloud-storage@3.97.0`. يلتقط الغلاف أخطاء `GeneratedAdapter.handleUpload` ويعزل اعتراض تحديث metadata داخل Proxy خاص بالطلب، فلا يعدّل دالة Payload المشتركة بين الطلبات، ويجعل كل عملية شقيقة تستقر قبل إظهار الفشل؛ ثم يمنع تحديث metadata عند فشل الرفع، ويستدعي `adapter.handleDelete` لتعويض مفاتيح الكائنات الجديدة التي بدأت محاولات رفعها. ويطبق حماية مفاتيح `previousDoc` حتى لا يحذف كائناً لا يزال السجل السابق يشير إليه. إذا بدأ حذف الكائنات السابقة ثم فشل، لا يحذف الغلاف الكائنات الجديدة، تجنباً لتفاقم rollback بعد حذف جزئي للقديمة. اختبارات fake adapter حتمية تغطي كتابة بطيئة مع فشل شقيق، وفشل تحديث metadata، وتعارض المفتاح السابق، وفشل حذف الكائن القديم. نجحت Application CI (التثبيت المجمد وتطبيق الرقعة، تدقيق الإنتاج، TypeScript، الاختبارات، البناء) وفحوص الوثائق والأسرار.
 
 **حدود تعويض adapter:** أخطاء حذف الكائنات الجديدة تسجل ولا توجد إعادة محاولة دائمة؛ انقطاع العملية قبل اكتمال التعويض، والكتابة فوق مفتاح قديم مطابق، والتحقق مع مزود S3 فعلي لم تُحسم بعد. لا تتطلب الاختبارات fake adapter أي بيانات اعتماد أو bucket أو endpoint.
 
@@ -93,7 +93,7 @@
 
 - [uploadFiles.ts — المصدر upstream الذي كان يستخدم Promise.all](https://github.com/payloadcms/payload/blob/v3.97.0/packages/payload/src/uploads/uploadFiles.ts)
 - [PR #61 — رقعة runtime المحلي واختبار سباق الكتابة](https://github.com/ameenalsafwan/compass/pull/61)
-- [PR #66 — تعويض رفع cloud adapter واختبارات fake adapter](https://github.com/ameenalsafwan/compass/pull/66)
+- [PR #76 — تعويض رفع cloud adapter واختبارات fake adapter](https://github.com/ameenalsafwan/compass/pull/72)
 - `patches/payload-plugin-cloud-storage@3.97.0.patch`
 - [create.ts — ترتيب رفع الملفات وكتابة السجل ومعالجة rollback](https://github.com/payloadcms/payload/blob/v3.97.0/packages/payload/src/collections/operations/create.ts)
 - [plugin-cloud-storage afterChange.ts — رفع كائنات المحول وتحديث metadata](https://github.com/payloadcms/payload/blob/v3.97.0/packages/plugin-cloud-storage/src/hooks/afterChange.ts)
