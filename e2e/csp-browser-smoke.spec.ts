@@ -233,6 +233,7 @@ test('admin login, editor navigation, media upload, and public article rendering
       summary: 'Automated browser CSP smoke article.',
       content,
       coverImage: mediaId!,
+      publishedAt: new Date().toISOString(),
       _status: 'draft',
     })
     expect(created.status, JSON.stringify(created.body)).toBe(201)
@@ -253,7 +254,7 @@ test('admin login, editor navigation, media upload, and public article rendering
       page,
       'PATCH',
       `/api/articles/${articleId}?locale=ar`,
-      { _status: 'published', publishedAt: new Date().toISOString() },
+      { _status: 'published' },
     )
     expect(published.status, JSON.stringify(published.body)).toBe(200)
 
