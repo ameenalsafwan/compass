@@ -80,3 +80,11 @@
 - مراجعة ما إذا كانت حدود الوكيل العكسي/المنصة تطابق حد الطلب في Payload عند اختيار بيئة النشر.
 
 تبقى Issue #45 مفتوحة حتى إغلاق هذه الفجوات بأدلة واختبارات مناسبة.
+
+
+## 7. مصادر مراجعة Payload 3.97.0
+
+- [uploadFiles.ts — كتابة ملفات التخزين المحلي عبر Promise.all](https://github.com/payloadcms/payload/blob/v3.97.0/packages/payload/src/uploads/uploadFiles.ts)
+- [create.ts — ترتيب رفع الملفات وكتابة السجل ومعالجة rollback](https://github.com/payloadcms/payload/blob/v3.97.0/packages/payload/src/collections/operations/create.ts)
+- [plugin-cloud-storage afterChange.ts — رفع كائنات المحول وتحديث metadata](https://github.com/payloadcms/payload/blob/v3.97.0/packages/plugin-cloud-storage/src/hooks/afterChange.ts)
+- [plugin-cloud-storage beforeChange.ts — توليد روابط التخزين](https://github.com/payloadcms/payload/blob/v3.97.0/packages/plugin-cloud-storage/src/hooks/beforeChange.ts)
