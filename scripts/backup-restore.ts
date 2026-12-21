@@ -35,7 +35,7 @@ export type BackupManifest = {
   releaseSha: string
 }
 
-type PgConnection = {
+export type PgConnection = {
   args: string[]
   env: NodeJS.ProcessEnv
 }
@@ -47,7 +47,7 @@ function requiredEnv(name: string, value = process.env[name]): string {
   return value
 }
 
-function parsePgConnection(databaseUrl: string): PgConnection {
+export function parsePgConnection(databaseUrl: string): PgConnection {
   const url = new URL(databaseUrl)
   if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') {
     throw new Error('Database URL must use the postgres or postgresql protocol.')
@@ -89,7 +89,7 @@ function parsePgConnection(databaseUrl: string): PgConnection {
   }
 }
 
-function runCommand(
+export function runCommand(
   command: string,
   args: string[],
   env: NodeJS.ProcessEnv = process.env,
