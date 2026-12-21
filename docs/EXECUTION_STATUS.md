@@ -653,3 +653,13 @@
 - اختبارات fake adapter تغطي queue-before-upload، وحذف المهمة بعد النجاح، وبقاء المهمة عند فشل التعويض، وفحص المراجع؛ اختبار PostgreSQL يثبت أن حذف Job داخل معاملة يتراجع مع rollback ويثبت مع commit.
 - دُمج PR #98 في `main` بالالتزام `3615d959e6b4aac208fba2aec1f6033cf601edfb` بعد نجاح Application CI (audit/typecheck/unit/build)، وBrowser smoke، وBackup restore drill، وDocumentation validation، وSecret scanning على الرأس `2a491cef8d9e20db3df951c6336ec127b742fc52`.
 - لم يُفعّل عامل jobs أو مجدول خارجي؛ يمكن تشغيله بعد اعتماد بيئة التشغيل عبر `pnpm payload jobs:run --cron "* * * * *" --queue storage-cleanup`. لا يوجد اختبار Local API كامل أو تحقق مع مزود تخزين فعلي بعد، كما أن clientUploadContext لا يمر عبر غلاف handleUpload الحالي.
+
+## 73. خط أساس وترقية PostgreSQL — 2026-12-21
+
+- وُلّد الترحيل الأول `20261221_070140_initial` عبر Payload 3.97.0 على PostgreSQL 18 فارغ مع `NODE_ENV=production` وتعطيل schema push. أضيفت لقطة Drizzle JSON وملف التسجيل.
+- يحتوي خط الأساس على 23 جدولاً و13 enum و27 قيد FK و85 فهرساً، ويشمل جداول Payload والمجموعات والترجمات والعلاقات والإصدارات والوسائط والمهام.
+- أضيف الترحيل الثاني `20261221_071502_articles_status_published_at_index` بفهرسين مركبين على `articles(_status, published_at)` و`_articles_v(version__status, version_published_at)` لدعم قوائم المنشورات العامة التي تصفي بالحالة وترتب بتاريخ النشر.
+- يحدد `src/payload.config.ts` مجلد الترحيلات صراحة، ويجعل `push` مفعلاً خارج الإنتاج فقط. أضيفت أوامر `pnpm db:migrate` و`pnpm db:migrate:status` واختبار `pnpm db:migration-upgrade:verify`.
+- اختبار الترقية يطبق الترحيل الأول، وينشئ مسؤولاً حقيقياً، ثم يطبق الترحيل الثاني ويتحقق من بقاء سجل المسؤول نفسه؛ كما يطبع حالة الترحيلات. Browser smoke يطبق كل الترحيلات ويختبر bootstrap الإنتاجي.
+- أضيفت وثيقة `docs/POSTGRES_MIGRATIONS.md` لترتيب النشر والنسخ الاحتياطي وحدود rollback؛ لا تستخدم `migrate:down` كآلية تراجع إنتاجية لأن down للخط الأولي يحذف مخطط Payload.
+- لا يُغلق Issue #94 حتى تجتاز مصفوفة CI الكاملة على PR #103 وتُثبت إعادة التشغيل على الفرع الرئيسي.

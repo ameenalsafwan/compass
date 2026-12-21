@@ -86,8 +86,16 @@ jobs:
             echo "E2E_ADMIN_PASSWORD=$admin_password"
           } >> "$GITHUB_ENV"
 
-      - name: Bootstrap isolated E2E administrator
+      - name: Apply versioned Payload migrations with schema push disabled
         env:
+          NODE_ENV: production
+          NEXT_PUBLIC_SERVER_URL: https://compass-ci.example.test
+        run: pnpm db:migrate && pnpm db:migrate:status
+
+      - name: Bootstrap isolated E2E administrator with production schema push disabled
+        env:
+          NODE_ENV: production
+          NEXT_PUBLIC_SERVER_URL: https://compass-ci.example.test
           BOOTSTRAP_ADMIN_EMAIL: e2e-admin@compass.dev
         run: BOOTSTRAP_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" pnpm bootstrap:admin
 

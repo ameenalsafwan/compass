@@ -51,6 +51,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Verify fresh PostgreSQL install and data-preserving schema upgrade
+        env:
+          NODE_ENV: production
+          BOOTSTRAP_ADMIN_EMAIL: migration-upgrade-admin@compass.com
+        run: BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 32)" pnpm db:migration-upgrade:verify
+
       - name: Audit production dependencies
         run: |
           pnpm audit --prod --json --audit-level moderate > audit-report.json || test "$?" -eq 1
