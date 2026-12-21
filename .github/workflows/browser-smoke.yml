@@ -1,0 +1,99 @@
+name: Browser smoke
+
+on:
+  pull_request:
+    paths:
+      - 'src/app/**'
+      - 'src/collections/**'
+      - 'src/lib/security-headers.ts'
+      - 'src/lib/image-srcset.ts'
+      - 'src/payload.config.ts'
+      - 'playwright.config.ts'
+      - 'e2e/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/browser-smoke.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/app/**'
+      - 'src/collections/**'
+      - 'src/lib/security-headers.ts'
+      - 'src/lib/image-srcset.ts'
+      - 'src/payload.config.ts'
+      - 'playwright.config.ts'
+      - 'e2e/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/browser-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: compass_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d compass_e2e"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/compass_e2e
+      NEXT_PUBLIC_SERVER_URL: http://127.0.0.1:3000
+      E2E_ADMIN_EMAIL: e2e-admin@compass.dev
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26.6.12
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate ephemeral application and E2E secrets
+        shell: bash
+        run: |
+          payload_secret="$(openssl rand -hex 32)"
+          cron_secret="$(openssl rand -hex 32)"
+          admin_password="$(openssl rand -hex 32)"
+          echo "::add-mask::$payload_secret"
+          echo "::add-mask::$cron_secret"
+          echo "::add-mask::$admin_password"
+          {
+            echo "PAYLOAD_SECRET=$payload_secret"
+            echo "CRON_SECRET=$cron_secret"
+            echo "E2E_ADMIN_PASSWORD=$admin_password"
+          } >> "$GITHUB_ENV"
+
+      - name: Bootstrap isolated E2E administrator
+        env:
+          BOOTSTRAP_ADMIN_EMAIL: e2e-admin@compass.dev
+          BOOTSTRAP_ADMIN_PASSWORD: ${{ env.E2E_ADMIN_PASSWORD }}
+        run: pnpm bootstrap:admin
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run browser smoke tests
+        run: pnpm test:e2e
