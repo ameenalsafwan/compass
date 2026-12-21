@@ -662,4 +662,4 @@
 - يحدد `src/payload.config.ts` مجلد الترحيلات صراحة، ويجعل `push` مفعلاً خارج الإنتاج فقط. أضيفت أوامر `pnpm db:migrate` و`pnpm db:migrate:status` واختبار `pnpm db:migration-upgrade:verify`.
 - اختبار الترقية يطبق الترحيل الأول، وينشئ مسؤولاً حقيقياً، ثم يطبق الترحيل الثاني ويتحقق من بقاء سجل المسؤول نفسه؛ كما يطبع حالة الترحيلات. Browser smoke يطبق كل الترحيلات ويختبر bootstrap الإنتاجي.
 - أضيفت وثيقة `docs/POSTGRES_MIGRATIONS.md` لترتيب النشر والنسخ الاحتياطي وحدود rollback؛ لا تستخدم `migrate:down` كآلية تراجع إنتاجية لأن down للخط الأولي يحذف مخطط Payload.
-- لا يُغلق Issue #94 حتى تجتاز مصفوفة CI الكاملة على PR #103 وتُثبت إعادة التشغيل على الفرع الرئيسي.
+- أُغلقت Issue #94 بعد دمج PR #103 في `main` واجتياز Application CI (بما فيه اختبار الترقية مع حفظ البيانات)، Browser smoke، Backup restore drill، Documentation validation، وSecret scanning على commit `950c1c2e`.

@@ -6,6 +6,8 @@ The initial Payload/PostgreSQL schema migration is `src/migrations/20261221_0701
 
 The generated baseline contains 23 tables, 13 enums, 27 foreign-key constraints, and 85 indexes. It creates the Payload collections, localized/version tables, relationships, jobs, preferences, locks, and migration history table. The migration is schema-only; it does not seed or transform production records.
 
+No additional PostgreSQL extension is currently required by the application schema; the generated baseline contains no `CREATE EXTENSION` statement. If a future schema change introduces an extension-dependent field or type, provision that extension explicitly in a reviewed migration and in the target database before applying dependent migrations.
+
 A second migration, `20261221_071502_articles_status_published_at_index`, adds compound indexes on article publication status/date and the corresponding version fields. The index supports the public article listing pattern that filters `_status = published` and sorts by `publishedAt`.
 
 The adapter uses an explicit `migrationDir` at `src/migrations`. Schema push is enabled only outside production; production always uses `push: false`.
