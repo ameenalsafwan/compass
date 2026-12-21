@@ -618,7 +618,7 @@
 - لم يظهر في مصدر التطبيق external auth أو analytics/telemetry SDK أو iframe/embed أو third-party script loader. روابط مصادر المقالات هي anchors وليست طلبات موارد تلقائية.
 - السياسة الحالية لا تحتوي `default-src` أو `script-src` أو `style-src` أو `img-src` أو `font-src` أو `connect-src`؛ هي baseline جزئي وليست CSP صارمة.
 - لم تُضف report-only أو report-uri/report-to لعدم وجود collector/retention destination معتمد. لم تتغير رؤوس الاستجابة.
-- الخطوة التالية: Playwright/Chromium browser smoke tests لـadmin login/editor navigation/media upload/public article مع التقاط console/network/CSP violation events، قبل أي سياسة أشد.
+- اكتملت اختبارات Playwright/Chromium لـadmin login/editor navigation/media upload/public article على الرأس `e14a52b5c621cce94f96b3a712f54ebac72f6061`؛ أثبتت توافق baseline الحالي بلا CSP violations أو أخطاء متصفح/طلبات داخلية. ما زال اختبار مرشح سياسة أشد وجمع تقاريرها معتمداً على collector/retention معتمدين.
 
 ## 69. رصد فشل تسجيل دخول الموظفين — 2026-12-21
 
