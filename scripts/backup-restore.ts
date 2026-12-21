@@ -285,103 +285,54 @@ async function assertDatabaseIsEmpty(connection: PgConnection): Promise<void> {
     '--set',
     'ON_ERROR_STOP=1',
     '--command',
-    `SELECT CASE WHEN
-      EXISTS (
-        SELECT 1
-        FROM pg_class AS relation
-        JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-          AND namespace.nspname NOT LIKE 'pg_toast%'
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_namespace
-        WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'public')
-          AND nspname NOT LIKE 'pg_toast%'
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_proc AS p
-        JOIN pg_namespace AS namespace ON namespace.oid = p.pronamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_type AS t
-        JOIN pg_namespace AS namespace ON namespace.oid = t.typnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-          AND t.typtype IN ('b', 'c', 'd', 'e', 'r', 'm')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_extension AS e
-        JOIN pg_namespace AS namespace ON namespace.oid = e.extnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_operator AS o
-        JOIN pg_namespace AS namespace ON namespace.oid = o.oprnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_opclass AS oc
-        JOIN pg_namespace AS namespace ON namespace.oid = oc.opcnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_opfamily AS ofam
-        JOIN pg_namespace AS namespace ON namespace.oid = ofam.opfnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_conversion AS conv
-        JOIN pg_namespace AS namespace ON namespace.oid = conv.connamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_collation AS coll
-        JOIN pg_namespace AS namespace ON namespace.oid = coll.collnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_statistic_ext AS statistics
-        JOIN pg_namespace AS namespace ON namespace.oid = statistics.stxnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_ts_config AS config
-        JOIN pg_namespace AS namespace ON namespace.oid = config.cfgnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_ts_dict AS dictionary
-        JOIN pg_namespace AS namespace ON namespace.oid = dictionary.dictnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_ts_parser AS parser
-        JOIN pg_namespace AS namespace ON namespace.oid = parser.prsnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM pg_ts_template AS template
-        JOIN pg_namespace AS namespace ON namespace.oid = template.tmplnamespace
-        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-      )
+    `WITH required_catalogs(relname) AS (
+      VALUES
+        ('pg_class'), ('pg_namespace'), ('pg_proc'), ('pg_type'), ('pg_extension'),
+        ('pg_operator'), ('pg_opclass'), ('pg_opfamily'), ('pg_conversion'),
+        ('pg_collation'), ('pg_statistic_ext'), ('pg_ts_config'), ('pg_ts_dict'),
+        ('pg_ts_parser'), ('pg_ts_template'), ('pg_event_trigger'), ('pg_default_acl'),
+        ('pg_publication'), ('pg_foreign_data_wrapper'), ('pg_foreign_server'),
+        ('pg_largeobject_metadata'), ('pg_transform'), ('pg_am'), ('pg_subscription')
+    ),
+    missing_catalogs AS (
+      SELECT relname FROM required_catalogs
+      WHERE NOT has_table_privilege(current_user, format('pg_catalog.%I', relname), 'SELECT')
+    )
+    SELECT CASE
+      WHEN EXISTS (SELECT 1 FROM missing_catalogs) THEN 'insufficient-privileges'
+      WHEN
+        EXISTS (SELECT 1 FROM pg_class AS relation JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema') AND namespace.nspname NOT LIKE 'pg_toast%')
+        OR EXISTS (SELECT 1 FROM pg_namespace WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'public') AND nspname NOT LIKE 'pg_toast%')
+        OR EXISTS (SELECT 1 FROM pg_proc AS p JOIN pg_namespace AS namespace ON namespace.oid = p.pronamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_type AS t JOIN pg_namespace AS namespace ON namespace.oid = t.typnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema') AND t.typtype IN ('b', 'c', 'd', 'e', 'r', 'm'))
+        OR EXISTS (SELECT 1 FROM pg_extension AS e JOIN pg_namespace AS namespace ON namespace.oid = e.extnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_operator AS o JOIN pg_namespace AS namespace ON namespace.oid = o.oprnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_opclass AS oc JOIN pg_namespace AS namespace ON namespace.oid = oc.opcnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_opfamily AS ofam JOIN pg_namespace AS namespace ON namespace.oid = ofam.opfnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_conversion AS conv JOIN pg_namespace AS namespace ON namespace.oid = conv.connamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_collation AS coll JOIN pg_namespace AS namespace ON namespace.oid = coll.collnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_statistic_ext AS statistics JOIN pg_namespace AS namespace ON namespace.oid = statistics.stxnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_ts_config AS config JOIN pg_namespace AS namespace ON namespace.oid = config.cfgnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_ts_dict AS dictionary JOIN pg_namespace AS namespace ON namespace.oid = dictionary.dictnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_ts_parser AS parser JOIN pg_namespace AS namespace ON namespace.oid = parser.prsnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_ts_template AS template JOIN pg_namespace AS namespace ON namespace.oid = template.tmplnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
+        OR EXISTS (SELECT 1 FROM pg_event_trigger)
+        OR EXISTS (SELECT 1 FROM pg_default_acl)
+        OR EXISTS (SELECT 1 FROM pg_publication)
+        OR EXISTS (SELECT 1 FROM pg_foreign_data_wrapper)
+        OR EXISTS (SELECT 1 FROM pg_foreign_server)
+        OR EXISTS (SELECT 1 FROM pg_largeobject_metadata)
+        OR EXISTS (SELECT 1 FROM pg_transform)
+        OR EXISTS (SELECT 1 FROM pg_am WHERE amname NOT IN ('heap', 'btree', 'hash', 'gist', 'gin', 'spgist', 'brin'))
+        OR EXISTS (SELECT 1 FROM pg_subscription WHERE subdbid = (SELECT oid FROM pg_database WHERE datname = current_database()))
       THEN 'not-empty' ELSE 'empty' END`,
   ], connection.env)
 
-  if (result.stdout.trim() !== 'empty') {
+  const state = result.stdout.trim()
+  if (state === 'insufficient-privileges') {
+    throw new Error('Restore target database user must have SELECT on the PostgreSQL catalogs used by the emptiness check; refusing to assume the target is empty.')
+  }
+  if (state !== 'empty') {
     throw new Error('Restore target database must be empty; refusing to merge backup data into an existing database.')
   }
 }
