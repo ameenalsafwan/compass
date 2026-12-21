@@ -13,3 +13,5 @@ src/payload-types.ts
 media/
 playwright-report/
 test-results/
+backups/
+*.backup.enc

@@ -635,3 +635,11 @@
 - يجمع الاختبار CSP response headers و`securitypolicyviolation` وpage errors وsame-origin request/server failures وطلبات Google Fonts وأصل صورة Payload.
 - أضيف `.github/workflows/browser-smoke.yml` بمخدم PostgreSQL مؤقت وأسرار عشوائية خاصة بالـCI، ولا يعتمد على مزود تخزين أو تقرير خارجي. أضيفت مخرجات Playwright إلى `.gitignore`.
 - لا تتغير رؤوس CSP ولا يضاف report-only؛ الاختبار يثبت baseline الحالي فقط. اجتازت Application CI وDocumentation validation وSecret scanning وBrowser smoke على الرأس e14a52b5c621cce94f96b3a712f54ebac72f6061. لا يثبت ذلك سلامة سياسة أشد؛ تبقى أي إضافة لـscript-src/style-src أو report-only مشروطة باختبار مرشح مستقل واعتماد collector وretention.
+
+## 71. أداة النسخ المشفر وتمرين الاستعادة المعزول — 2026-12-21
+
+- أضيفت `scripts/backup-restore.ts` مع أوامر `pnpm backup:create` و`pnpm backup:restore`. ينشئ dump PostgreSQL بصيغة custom، وأرشيف وسائط محلية وmigrations، وmanifest يتضمن release SHA وإصدارات PostgreSQL وبصمات SHA-256.
+- أضيف تشفير AES-256-GCM بتدفق الملفات ومفتاح عشوائي مستقل 32 بايت عبر `BACKUP_ENCRYPTION_KEY`؛ لا يستخدم `PAYLOAD_SECRET` ولا يضع المفتاح في النسخة. تُرفض المفاتيح الخاطئة والعبث.
+- ترفض الأداة إعداد S3 حتى لا تنتج نسخة ناقصة، وتشترط مجلد وسائط محلياً موجوداً، وترفض مسار استعادة موجوداً أو قاعدة الهدف نفسها، ولا تحذف قاعدة موجودة ولا تشغل migrations تلقائياً.
+- أضيف `backup-restore.yml` لتمرين PostgreSQL 18 بمفتاح مؤقت وبيانات/وسائط اصطناعية، والتحقق من الاستعادة والعبث وعدم الكتابة فوق بيانات موجودة. نتائج CI النهائية قيد الانتظار.
+- حدود معلنة: ملفات plaintext وسيطة توجد مؤقتاً تحت `BACKUP_TMP_DIR` وتُحذف عند الخروج الطبيعي؛ يجب استخدام مساحة مؤقتة مشفرة/معزولة في أي تشغيل تشغيلي لأن الانقطاع القسري قد يتركها. لا توجد جدولة أو وجهة خارجية أو نسخة S3 أو RPO/RTO أو استعادة كاملة لتطبيق Payload بعد.

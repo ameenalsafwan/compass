@@ -37,6 +37,15 @@ The repository does not currently select a hosting platform, secret manager, dep
 | `S3_ENDPOINT` | Optional custom S3-compatible endpoint; also enables path-style addressing | Configuration. Set only for the selected provider and verify TLS and endpoint ownership. |
 | `S3_ACCESS_KEY_ID` | S3-compatible storage credential identifier | Secret-adjacent credential material. Use a narrowly scoped service identity, separate per environment. |
 | `S3_SECRET_ACCESS_KEY` | S3-compatible storage credential secret | High-impact secret. Store outside Git, restrict to required bucket operations, and rotate with a tested cutover. |
+| `BACKUP_ENCRYPTION_KEY` | Manual `pnpm backup:create` / `pnpm backup:restore` AES-256-GCM envelope key | High-impact 32-byte random key encoded as 64 hex characters. Must be independent from `PAYLOAD_SECRET`, never committed, logged, or included in the backup. Preserve it outside the backup in a separately controlled secret store; losing it makes encrypted backups unrecoverable. No key manager or rotation schedule is selected yet. |
+| `RESTORE_DATABASE_URL` | Target PostgreSQL connection used only by the manual restore command | Secret. Must identify a disposable isolated database distinct from `DATABASE_URL`; the restore command requires explicit confirmation and does not drop an existing database. |
+| `BACKUP_OUTPUT`, `BACKUP_FILE` | Local encrypted backup output and restore input paths | Paths, not secrets. Keep encrypted backup artifacts out of Git and store copies outside the source/production failure domain after an approved destination exists. |
+| `RESTORE_ROOT`, `MEDIA_DIR`, `MIGRATIONS_DIR` | Local media source and isolated restore output paths | Paths, not secrets. Restore output must be a new non-existing directory; the tool refuses to overwrite it. |
+| `BACKUP_TMP_DIR` | Parent directory for temporary plaintext database dumps, archives, and decrypted restore bundles | Path, not a secret. In operational use it must be an encrypted/isolated temporary filesystem with restrictive permissions; default `os.tmpdir()` is only a CI/development convenience. A forced process interruption may leave plaintext intermediates. |
+| `RESTORE_CONFIRM_ISOLATED_TARGET` | Explicit restore safety acknowledgement; must equal `YES` | Not a secret. It is an operator guard, not proof that the database is isolated; verify the target independently before use. |
+| `BACKUP_RESTORE_SMOKE` | Enables the synthetic CI-only PostgreSQL/media restore drill | CI test flag, not a secret. It must never be used as a production authorization control. |
+| `RELEASE_SHA` | Optional explicit release identity recorded in the backup manifest | Public build identity, not a secret. Defaults to `GITHUB_SHA` or the local Git commit. |
+
 
 Do not prefix secret variables with `NEXT_PUBLIC_`. Next.js public-prefixed variables are intended for browser exposure and must contain public values only.
 
@@ -113,7 +122,18 @@ Production validation also requires `CRON_SECRET` to be a unique non-placeholder
 
 The repository does not establish the hosting provider, secret manager, identity provider, deployment model, production network boundaries, secret rotation intervals, or named operational owners. These must be decided using the selected hosting/security architecture. Do not infer them from local Docker Compose defaults.
 
-## 7. Review history
+
+## 9. Backup-tool key handling
+
+The repository now contains a manual local-media backup/restore utility, but no production backup schedule or remote destination. Its key-handling constraints are:
+
+- Generate a random 32-byte `BACKUP_ENCRYPTION_KEY` independently from Payload, database, Cron, and S3 credentials.
+- Never derive it from `PAYLOAD_SECRET`; changing the Payload secret must not make backups unreadable.
+- Never store the key beside the encrypted backup or in the manifest. The manifest contains only variable names and release/database metadata.
+- Keep each key version available for every backup encrypted with it. The repository has not selected a secret manager, key identifier registry, rotation interval, or recovery owner.
+- The CI restore drill creates a throwaway key for one run and does not persist it. This proves the code path, not operational key custody.
+
+## 10. Review history
 
 | Date | Change |
 |---|---|
@@ -139,3 +159,4 @@ The initial administrator bootstrap flow validates its credentials before accoun
 | Date | Change |
 |---|---|
 | 2026-12-21 | Documented bootstrap credential validation, secret non-reuse, reserved email-domain rejection, repeatable no-op behavior after first account creation, and best-effort reference clearing. |
+| 2026-12-21 | Added the independent backup encryption key and isolated restore connection to the environment inventory; no production key store or rotation policy is selected. |

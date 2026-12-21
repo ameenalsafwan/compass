@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+import { createBackup, parsePgConnection, restoreBackup, runCommand } from './backup-restore.js'
+
+async function main(): Promise<void> {
+  if (process.env.BACKUP_RESTORE_SMOKE !== 'YES') {
+    throw new Error('Set BACKUP_RESTORE_SMOKE=YES only in the isolated CI restore drill.')
+  }
+
+  const databaseUrl = process.env.DATABASE_URL
+  const encryptionKey = process.env.BACKUP_ENCRYPTION_KEY
+  if (!databaseUrl || !encryptionKey) {
+    throw new Error('DATABASE_URL and BACKUP_ENCRYPTION_KEY are required.')
+  }
+
+  const targetDatabase = 'compass_backup_restore_smoke'
+  const adminUrl = new URL(databaseUrl)
+  adminUrl.pathname = '/postgres'
+  const targetUrl = new URL(databaseUrl)
+  targetUrl.pathname = `/${targetDatabase}`
+  const admin = parsePgConnection(adminUrl.toString())
+  const source = parsePgConnection(databaseUrl)
+  const target = parsePgConnection(targetUrl.toString())
+  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'compass-backup-restore-smoke-'))
+  const mediaDirectory = path.join(temporaryDirectory, 'media-source')
+  const backupFile = path.join(temporaryDirectory, 'compass.backup.enc')
+  const restoreRoot = path.join(temporaryDirectory, 'restored')
+  const tamperedFile = path.join(temporaryDirectory, 'tampered.backup.enc')
+  const protectedRoot = path.join(temporaryDirectory, 'protected-output')
+  const mediaPayload = Buffer.from('synthetic-media-object-for-restore-integrity')
+  let targetDatabaseCreated = false
+
+  try {
+    await runCommand('psql', [
+      ...admin.args,
+      '--no-psqlrc',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      `DROP DATABASE IF EXISTS ${targetDatabase}`,
+    ], admin.env)
+    await runCommand('psql', [
+      ...admin.args,
+      '--no-psqlrc',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      `CREATE DATABASE ${targetDatabase}`,
+    ], admin.env)
+    targetDatabaseCreated = true
+
+    await runCommand('psql', [
+      ...source.args,
+      '--no-psqlrc',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      'DROP TABLE IF EXISTS backup_restore_smoke; CREATE TABLE backup_restore_smoke (id integer PRIMARY KEY, marker text NOT NULL); INSERT INTO backup_restore_smoke (id, marker) VALUES (1, \'restored-row\')',
+    ], source.env)
+
+    await mkdir(mediaDirectory)
+    await writeFile(path.join(mediaDirectory, 'synthetic-media.bin'), mediaPayload)
+
+    const previousBucket = process.env.S3_BUCKET
+    process.env.S3_BUCKET = 'synthetic-backup-test'
+    try {
+      await assert.rejects(
+        createBackup({
+          backupEncryptionKey: encryptionKey,
+          databaseUrl,
+          mediaDirectory,
+          migrationsDirectory: path.resolve('src/migrations'),
+          outputFile: path.join(temporaryDirectory, 'must-not-create.backup.enc'),
+          releaseSha: 'ci-backup-restore-smoke',
+        }),
+        /supports local media only/,
+      )
+    } finally {
+      if (previousBucket === undefined) delete process.env.S3_BUCKET
+      else process.env.S3_BUCKET = previousBucket
+    }
+
+    const backup = await createBackup({
+      backupEncryptionKey: encryptionKey,
+      databaseUrl,
+      mediaDirectory,
+      migrationsDirectory: path.resolve('src/migrations'),
+      outputFile: backupFile,
+      releaseSha: 'ci-backup-restore-smoke',
+    })
+    assert.equal(backup.manifest.releaseSha, 'ci-backup-restore-smoke')
+    assert.equal(backup.manifest.mediaMode, 'local')
+    assert.equal(backup.manifest.postgresServerVersion.split('.')[0], '18')
+
+    const encryptedBytes = await readFile(backupFile)
+    assert.equal(encryptedBytes.subarray(0, 8).toString('ascii'), 'CMPBK001')
+    assert.equal(encryptedBytes.includes(mediaPayload), false)
+
+    await assert.rejects(
+      restoreBackup({
+        backupEncryptionKey: encryptionKey,
+        backupFile,
+        confirmIsolatedTarget: false,
+        restoreDatabaseUrl: targetUrl.toString(),
+        restoreRoot: path.join(temporaryDirectory, 'unconfirmed-restore'),
+      }),
+      /RESTORE_CONFIRM_ISOLATED_TARGET=YES/,
+    )
+    await assert.rejects(
+      restoreBackup({
+        backupEncryptionKey: encryptionKey,
+        backupFile,
+        confirmIsolatedTarget: true,
+        restoreDatabaseUrl: databaseUrl,
+        restoreRoot: path.join(temporaryDirectory, 'same-database-restore'),
+      }),
+      /different database from DATABASE_URL/,
+    )
+
+    const restored = await restoreBackup({
+      backupEncryptionKey: encryptionKey,
+      backupFile,
+      confirmIsolatedTarget: true,
+      restoreDatabaseUrl: targetUrl.toString(),
+      restoreRoot,
+    })
+    assert.equal(restored.manifest.releaseSha, 'ci-backup-restore-smoke')
+
+    const restoredRows = await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--tuples-only',
+      '--no-align',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      'SELECT marker FROM backup_restore_smoke WHERE id = 1',
+    ], target.env)
+    assert.equal(restoredRows.stdout.trim(), 'restored-row')
+    assert.deepEqual(await readFile(path.join(restoreRoot, 'media', 'synthetic-media.bin')), mediaPayload)
+    await stat(path.join(restoreRoot, 'manifest.json'))
+
+    const tampered = Buffer.from(encryptedBytes)
+    tampered[tampered.length - 1] ^= 1
+    await writeFile(tamperedFile, tampered)
+    const tamperedRoot = path.join(temporaryDirectory, 'tampered-restore')
+    await assert.rejects(
+      restoreBackup({
+        backupEncryptionKey: encryptionKey,
+        backupFile: tamperedFile,
+        confirmIsolatedTarget: true,
+        restoreDatabaseUrl: targetUrl.toString(),
+        restoreRoot: tamperedRoot,
+      }),
+    )
+    await assert.rejects(stat(tamperedRoot), { code: 'ENOENT' })
+
+    await mkdir(protectedRoot)
+    const sentinel = path.join(protectedRoot, 'keep.txt')
+    await writeFile(sentinel, 'existing-data-must-not-be-deleted')
+    await assert.rejects(
+      restoreBackup({
+        backupEncryptionKey: encryptionKey,
+        backupFile,
+        confirmIsolatedTarget: true,
+        restoreDatabaseUrl: targetUrl.toString(),
+        restoreRoot: protectedRoot,
+      }),
+      /Restore output already exists/,
+    )
+    assert.equal(await readFile(sentinel, 'utf8'), 'existing-data-must-not-be-deleted')
+
+    process.stdout.write(
+      'Backup/restore smoke passed: encrypted PostgreSQL dump, media archive, manifest integrity, isolated restore, tamper rejection, and non-destructive output guard.\n',
+    )
+  } finally {
+    if (targetDatabaseCreated) {
+      await runCommand('psql', [
+        ...admin.args,
+        '--no-psqlrc',
+        '--set',
+        'ON_ERROR_STOP=1',
+        '--command',
+        `DROP DATABASE IF EXISTS ${targetDatabase}`,
+      ], admin.env).catch(() => undefined)
+    }
+    await rm(temporaryDirectory, { recursive: true, force: true })
+  }
+}
+
+main().catch((error: unknown) => {
+  process.stderr.write(`${error instanceof Error ? error.message : 'Backup restore smoke failed.'}\n`)
+  process.exitCode = 1
+})
