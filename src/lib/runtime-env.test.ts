@@ -254,3 +254,19 @@ test('rejects one-time bootstrap credentials left in production runtime', () => 
     'BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD must not remain in the production application environment',
   ])
 })
+
+
+test('production secret validation errors never disclose database or storage secrets', () => {
+  const sharedSecret = 'database-secret-that-must-not-appear-0123456789'
+  const errors = getProductionEnvironmentErrors({
+    ...validEnvironment,
+    DATABASE_URL: 'postgresql://compass:' + sharedSecret + '@db.example.test:5432/compass',
+    PAYLOAD_SECRET: sharedSecret,
+    S3_BUCKET: 'compass-media',
+    S3_REGION: 'eu-west-1',
+    S3_ACCESS_KEY_ID: 'AKIAEXAMPLEKEYID1234',
+    S3_SECRET_ACCESS_KEY: sharedSecret,
+  }, true).join(' ')
+
+  assert.equal(errors.includes(sharedSecret), false)
+})
