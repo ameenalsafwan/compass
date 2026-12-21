@@ -269,7 +269,7 @@ test('persists cleanup jobs before upload and removes them in the media transact
       return job.task === 'cleanupCloudStorageObject' &&
         job.queue === 'storage-cleanup' &&
         job.waitUntil instanceof Date &&
-        job.waitUntil.getTime() > Date.now()
+        job.waitUntil.getTime() > Date.now() + 23 * 60 * 60 * 1000
     }),
     true,
   )
