@@ -248,3 +248,6 @@
 
 
 - 2026-12-21 | وثّقت `docs/MEDIA_UPLOAD_SECURITY.md` تعويض التخزين المحلي بعد فشل hook، واختبار حذف الملف الأصلي ومقاسي الصور، والفجوات المتبقية. تدقيق Payload 3.97.0 يثبت أن `uploadFiles` وS3 adapter يستخدمان `Promise.all`؛ فشل عنصر لا يلغي الوعود الشقيقة، ما يتيح اكتمال كتابة/رفع بعد بدء التنظيف. يلزم اختبار متحكم به وتعويض ينتظر انتهاء جميع العمليات؛ تبقى Local API وS3 وانقطاع العملية وموارد التزامن ضمن Issue #45.
+
+
+- 2026-12-21 | تدقيق README/metadata المنشورين لـ`@purposeinplay/payload-totp@0.5.1` أكد أن الحزمة تعلن CI يشمل PostgreSQL/UUID واختبارات replay/backup-code المتزامنة، لكنه أوضح أن التهيئة الموثقة تحرس `/admin` عبر middleware وTOTPGuard فقط ولا تعرض Access Wrapper عاماً لعمليات REST/GraphQL/Local API. كما أن `TOTP_ENCRYPTION_KEY` وحده مستخدم فعلياً بينما خيار `encryptionKey` في الأنواع متجاهل، و`x-pathname` يجب تمريره، والـissuer الافتراضي `Casino CMS`. تم تحديث `docs/MFA_CANDIDATE_REVIEW.md`; ما زالت الحزمة مرشحاً للفحص لا للاعتماد حتى إثبات API-wide enforcement وتشغيل اختبار COMPASS على PostgreSQL 3.97.x.
