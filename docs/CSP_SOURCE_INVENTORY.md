@@ -22,7 +22,7 @@ This is a **partial baseline, not a strict CSP**. It does not define `default-sr
 |---|---|---|
 | Stylesheets / fonts | `src/app/(frontend)/globals.css` imports IBM Plex Sans Arabic from `https://fonts.googleapis.com`. The English layout imports the same global stylesheet, so the request is not Arabic-only. | If the font remains externally hosted, `style-src` must account for `https://fonts.googleapis.com`. |
 | Font files | Google Fonts CSS loads font assets from `https://fonts.gstatic.com`. | If externally hosted, `font-src` must account for `https://fonts.gstatic.com`. Self-hosting the font would remove both external origins. |
-| Scripts | No third-party script loader, analytics SDK, tag manager, or external auth script was found in the repository search. Next.js hydration and the Payload admin bundle are first-party, but their inline/bootstrap behavior has not been tested under a restrictive `script-src`. | Do not add `script-src` yet. Browser tests must establish nonce/hash compatibility; do not guess at `unsafe-inline` or `unsafe-eval`. |
+| Scripts | No third-party script loader, analytics SDK, tag manager, or external auth script was found. The current CSP baseline passed Chromium smoke coverage, but inline/bootstrap behavior under a restrictive `script-src` remains untested because no such directive is enforced. | Do not add `script-src` until a candidate policy is exercised against Next.js hydration, JSON-LD, and Payload admin; do not guess at `unsafe-inline` or `unsafe-eval`. |
 | Images | Public article pages use Payload media `image.url` and `createImageSrcSet(image)`; the admin upload UI also previews selected media. The default storage path is local. | A local deployment needs same-origin images; admin previews may require `blob:` or `data:`. If the optional S3 adapter is enabled, the exact configured public storage origin must be identified before setting `img-src`; do not add a broad `https:` wildcard. |
 | API connections | Payload REST/GraphQL and Next server actions are same-origin in the current app. No third-party browser API, analytics, or telemetry connection was found. | Start with `connect-src 'self'` as a test candidate, then validate actual browser traffic. |
 | Frames / workers / media | No iframe/embed, external frame, Web Worker, or service-worker source was found in the application code search. | Keep `frame-src` restricted unless a concrete embed is introduced; verify admin behavior before adding worker/media directives. |
@@ -59,23 +59,24 @@ There is currently no repository `proxy.ts` or `middleware.ts`; the existing bas
 
 Next.js documents experimental Subresource Integrity support for App Router builds beginning in 16.2.0. It may be evaluated as a separate option if preserving static output becomes important, but it is experimental and is not enabled here.
 
-**Decision:** do not introduce a nonce proxy, `unsafe-inline`, `unsafe-eval`, SRI, or a stricter `script-src`/ `style-src` until the Chromium smoke suite verifies both public routes and Payload admin. The fact that public routes are already dynamic reduces one nonce-related cost, but does not establish admin compatibility or a safe final policy.
+**Decision:** the Chromium smoke suite has verified the current baseline across Payload admin and public article routes. This does not validate a nonce-based or restrictive `script-src`/`style-src` candidate. Do not introduce a nonce proxy, `unsafe-inline`, `unsafe-eval`, SRI, or stricter directives until a separate candidate policy is tested against both surfaces and a report collector with approved retention/access controls is available. Public routes are already dynamic, which reduces one nonce-related cost but does not prove a final policy is safe.
 
 Reference: [Next.js App Router — Content Security Policy (v16.5.3 documentation, accessed 2026-12-21)](https://nextjs.org/docs/app/guides/content-security-policy).
 
 ## Next implementation step
 
-Use Playwright with Chromium for browser-level smoke coverage of:
-1. Admin login.
-2. Navigation to the Articles editor.
-3. Media upload and save through the admin UI.
-4. Public article rendering with its uploaded media.
+The current baseline has now passed the Chromium browser suite and Application CI. Before any restrictive policy is proposed:
 
-Capture browser console errors, failed requests, and `securitypolicyviolation` events while asserting the current baseline header. This validates the current application before a separate, reviewed report-only candidate is considered. The smoke suite does not itself prove that a stricter `script-src` is safe.
+1. Select and approve a first-party CSP report collector and its authentication, request-size limits, rate limits, retention, and access controls.
+2. Design a report-only candidate based on the observed browser evidence, including the Next.js nonce/dynamic-rendering tradeoffs and Payload admin behavior.
+3. Run the same admin/public browser suite against that candidate and review all collected reports.
+4. Keep the production CSP unchanged until the report collector, retention policy, and compatibility evidence have been reviewed.
+
+Do not add `script-src`, `style-src`, `unsafe-inline`, `unsafe-eval`, or a report-only header without that evidence and an approved collector.
 
 ## Browser smoke implementation
 
-A Playwright 1.66.1 / Chromium suite is added in `playwright.config.ts` and `e2e/csp-browser-smoke.spec.ts`, with a dedicated PostgreSQL-backed workflow at `.github/workflows/browser-smoke.yml`. It exercises admin login, Articles editor navigation, Media upload with rights metadata, and public article rendering with the uploaded image. It asserts the current CSP header, records Google Fonts origins, checks the media origin, and captures `securitypolicyviolation`, same-origin request failures, server errors, and page errors. It also verifies the inline JSON-LD block is present. CI validation is pending for this change.
+A Playwright 1.66.1 / Chromium suite is added in `playwright.config.ts` and `e2e/csp-browser-smoke.spec.ts`, with a dedicated PostgreSQL-backed workflow at `.github/workflows/browser-smoke.yml`. It exercises admin login, Articles editor navigation, Media upload with rights metadata, and public article rendering with the uploaded image. It asserts the current CSP header, records Google Fonts origins, checks the media origin, and captures `securitypolicyviolation`, same-origin request failures, server errors, and page errors. It also verifies the inline JSON-LD block is present. Application CI, documentation validation, secret scanning, and the Chromium Browser smoke workflow all passed on head `e14a52b5c621cce94f96b3a712f54ebac72f6061`.
 
 This establishes compatibility evidence for the current baseline; it does not prove that a stricter `script-src` or `style-src` is safe.
 
