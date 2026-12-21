@@ -299,6 +299,55 @@ async function assertDatabaseIsEmpty(connection: PgConnection): Promise<void> {
         WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'public')
           AND nspname NOT LIKE 'pg_toast%'
       )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_proc AS procedure
+        JOIN pg_namespace AS namespace ON namespace.oid = procedure.pronamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_type AS type
+        JOIN pg_namespace AS namespace ON namespace.oid = type.typnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND type.typtype IN ('b', 'c', 'd', 'e', 'r', 'm')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_extension AS extension
+        JOIN pg_namespace AS namespace ON namespace.oid = extension.extnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_operator AS operator
+        JOIN pg_namespace AS namespace ON namespace.oid = operator.oprnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_opclass AS operator_class
+        JOIN pg_namespace AS namespace ON namespace.oid = operator_class.opcnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_opfamily AS operator_family
+        JOIN pg_namespace AS namespace ON namespace.oid = operator_family.opfnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_conversion AS conversion
+        JOIN pg_namespace AS namespace ON namespace.oid = conversion.connamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_collation AS collation
+        JOIN pg_namespace AS namespace ON namespace.oid = collation.collnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
       THEN 'not-empty' ELSE 'empty' END`,
   ], connection.env)
 
