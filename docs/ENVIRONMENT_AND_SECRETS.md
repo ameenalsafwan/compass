@@ -45,12 +45,12 @@ Do not prefix secret variables with `NEXT_PUBLIC_`. Next.js public-prefixed vari
 - `.env.example` contains local PostgreSQL defaults and placeholders; its header explicitly says not to reuse those values in production.
 - `.gitignore` ignores `.env` and `.env.*`, while explicitly allowing `.env.example`.
 - Docker Compose binds the PostgreSQL port to loopback (127.0.0.1). Its default database password is `compass_dev_only`; this is a local convenience, not an acceptable deployed credential.
-- The Payload PostgreSQL adapter reads `DATABASE_URL`; the current code falls back to an empty string when it is absent. This fallback is not a production readiness check.
+- The Payload PostgreSQL adapter reads `DATABASE_URL`; the current code falls back to an empty string when it is absent. This fallback is not a production readiness check. Production validation now rejects the local Compose password and recognized placeholder database passwords, and checks that database credentials are not reused as Payload/Cron secrets.
 - The Payload config reads `PAYLOAD_SECRET` and currently falls back to an empty string when absent. Production startup must not rely on that fallback.
-- The optional S3 plugin is enabled only when bucket, region, access key ID, and secret access key are all present. A custom endpoint is optional.
+- The optional S3 plugin is enabled only when bucket, region, access key ID, and secret access key are all present. A custom endpoint is optional. Production validation rejects placeholder S3 settings and prevents the S3 secret from reusing Payload, Cron, or database credentials.
 - The job access check allows administrator/publisher roles or an exact `Authorization: Bearer <CRON_SECRET>` match. The secret must be protected and the endpoint must be reachable only through the intended operational path.
 - The bootstrap script refuses to create another initial administrator when any staff user already exists. It reads the initial email/password from environment variables and does not print their values.
-- The bootstrap script is a provisioning utility, not a recurring account-management mechanism. Its execution environment and credentials still require operational controls.
+- The bootstrap script is a provisioning utility, not a recurring account-management mechanism. It removes the one-time email/password variables before dynamically importing the Payload config; production runtime validation rejects those variables if they remain in the application environment.
 
 ## 4. Required lifecycle
 
@@ -82,7 +82,7 @@ Do not prefix secret variables with `NEXT_PUBLIC_`. Next.js public-prefixed vari
 
 ## 5. Runtime enforcement and deployment gate
 
-The Payload configuration now validates production-critical configuration at startup/build configuration time. In production mode, missing or malformed `DATABASE_URL`, weak or missing `PAYLOAD_SECRET` and `CRON_SECRET`, a non-HTTPS or malformed `NEXT_PUBLIC_SERVER_URL`, and incomplete or insecure optional S3 configuration cause a clear startup/configuration error. Error messages identify variable names and requirements only; they never print supplied values. Development mode remains permissive so local setup can use the documented development defaults. This guard does not prove that credentials are valid against the provider, that TLS/network boundaries are configured, or that a secret manager exists.
+The Payload configuration now validates production-critical configuration at startup/build configuration time. In production mode, missing or malformed `DATABASE_URL`, local/placeholder database passwords, weak or missing `PAYLOAD_SECRET` and `CRON_SECRET`, reused Payload/Cron/database/S3 secrets, lingering bootstrap credentials, a non-HTTPS or malformed `NEXT_PUBLIC_SERVER_URL`, and incomplete or placeholder optional S3 configuration cause a clear startup/configuration error. Error messages identify variable names and requirements only; they never print supplied values. Development mode remains permissive so local setup can use the documented development defaults. This guard does not prove that credentials are valid against the provider, that TLS/network boundaries are configured, or that a secret manager exists.
 
 
 A production deployment must not be considered ready until all of the following are demonstrated:
@@ -131,7 +131,7 @@ The initial administrator bootstrap flow validates its credentials before accoun
 - The password must be at least 32 characters, must not use a recognized placeholder prefix, and must not reuse the Payload, Cron, PostgreSQL, S3, or database-URL password.
 - Database URL password comparison accounts for percent-encoded characters.
 - Validation errors identify the failed requirement without including supplied credential values.
-- Bootstrap environment values are copied only for validation and then cleared from the temporary environment object; the bootstrap variables are removed from `process.env` before the database connection is initialized.
+- Bootstrap environment values are copied only for validation and then cleared from the temporary environment object; the bootstrap variables are removed from `process.env` before dynamically importing the Payload config or initializing the database connection. Normal production startup rejects any bootstrap variables that remain.
 - The operation checks whether a staff account already exists before requiring bootstrap credentials, so rerunning the utility after provisioning does not create a second administrator.
 - Temporary JavaScript string references are cleared on a best-effort basis. Assigning an empty string is not guaranteed secure memory erasure.
 - No real administrator provisioning is performed by CI. After a controlled provisioning run, remove the secret from the provisioning environment and follow the approved administrator password reset/rotation process.
@@ -139,3 +139,8 @@ The initial administrator bootstrap flow validates its credentials before accoun
 | Date | Change |
 |---|---|
 | 2026-12-21 | Documented bootstrap credential validation, secret non-reuse, reserved email-domain rejection, repeatable no-op behavior after first account creation, and best-effort reference clearing. |
+
+
+## Additional production runtime checks — 2026-12-21
+
+Production validation now rejects the local Compose database password and recognized placeholder database/S3 values. It also rejects reuse among `PAYLOAD_SECRET`, `CRON_SECRET`, the database password, and `S3_SECRET_ACCESS_KEY`. One-time `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` values must not remain in the application runtime. The bootstrap utility therefore removes them before dynamically importing `src/payload.config`; the provisioning command remains the only process that receives those one-time values.
