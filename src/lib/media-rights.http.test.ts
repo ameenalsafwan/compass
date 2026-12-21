@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { access } from 'node:fs/promises'
+import { access, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import test from 'node:test'
@@ -629,6 +629,14 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     await assert.rejects(
       access(resolve(mediaCollection.upload.staticDir!, afterChangeFailureFilename)),
       'A failed afterChange hook must remove the already-written local media file',
+    )
+    const remainingAfterChangeFiles = (await readdir(resolve(mediaCollection.upload.staticDir!))).filter(
+      (filename) => filename.startsWith(afterChangeFailureMarker),
+    )
+    assert.deepEqual(
+      remainingAfterChangeFiles,
+      [],
+      'A failed afterChange hook must remove the original file and all generated image sizes',
     )
 
     const spoofedDate = '2001-01-01T00:00:00.000Z'
