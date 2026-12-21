@@ -177,7 +177,7 @@ diff --git a/dist/index.js b/dist/index.js
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -1,1 +1,104 @@
--export { cloudStoragePlugin } from './plugin.js'
+-export { cloudStoragePlugin } from './plugin.js';
 +import { cloudStoragePlugin as baseCloudStoragePlugin } from './plugin.js'
 +import { buildPrefixWithObjectKey } from './utilities/buildPrefixWithObjectKey.js'
 +import { buildStoragePathData } from './utilities/buildStoragePathData.js'
