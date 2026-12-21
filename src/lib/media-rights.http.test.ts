@@ -738,12 +738,10 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     )
     assert.equal(reviewerUpdate.status, 403, await reviewerUpdate.clone().text())
 
-    const unchangedEditorMedia = await jsonRequest(
-      'GET',
-      `media/${editorMedia.id}`,
-      tokens.get('administrator')!,
-      null,
-    )
+    const unchangedEditorMedia = await invoke('GET', `media/${editorMedia.id}`, {
+      method: 'GET',
+      headers: { authorization: `JWT ${tokens.get('administrator')!}` },
+    })
     assert.equal(unchangedEditorMedia.status, 200, await unchangedEditorMedia.clone().text())
     const unchangedEditorDoc = await responseDocument(unchangedEditorMedia)
     assert.equal(unchangedEditorDoc.rightsVerified, false)
