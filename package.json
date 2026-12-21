@@ -19,7 +19,7 @@
     "db:migrate": "payload migrate",
     "db:migrate:status": "payload migrate:status",
     "db:migration-upgrade:verify": "tsx scripts/verify-postgres-migration-upgrade.ts",
-    "jobs:storage-cleanup": "payload jobs:run --cron '*/5 * * * *' --queue storage-cleanup --handle-schedules",
+    "jobs:storage-cleanup": "payload jobs:run --cron '*/5 * * * *' --queue storage-cleanup --limit 25 --handle-schedules",
     "jobs:storage-cleanup:once": "payload jobs:run --queue storage-cleanup --limit 25",
     "jobs:storage-cleanup:verify": "tsx scripts/verify-storage-cleanup-worker.ts"
   },
