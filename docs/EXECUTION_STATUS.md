@@ -582,3 +582,11 @@
 - أضيف `src/lib/upload-files-race.test.ts` باختبار حتمي يتحكم في كتابة بطيئة وكتابة فاشلة وكتابة ناجحة، ويثبت أن عملية الرفع لا ترفض قبل اكتمال الكتابة البطيئة.
 - اجتازت الفحوص: frozen dependency install، production dependency audit، TypeScript، جميع الاختبارات، production build، Documentation validation، Secret scanning.
 - نطاق الإصلاح هو سباق الكتابة المحلية فقط. لا يغطي S3 adapter، أو Local API، أو انقطاع العملية، أو فشل حذف الملفات؛ تبقى Issue #45 مفتوحة لهذه الفجوات وقياس الذاكرة/التزامن.
+
+
+## 65. تشديد تهيئة حساب المدير الأول — 2026-12-21
+
+- أضيفت `getBootstrapCredentialErrors` و`assertBootstrapCredentials` في `src/lib/runtime-env.ts`؛ يرفض التحقق البريد على نطاقات المثال/الاختبار المحجوزة، وكلمة المرور الأقصر من 32 حرفاً أو التي تبدأ بقيم placeholder، وإعادة استخدام PAYLOAD_SECRET أو CRON_SECRET أو POSTGRES_PASSWORD أو S3_SECRET_ACCESS_KEY أو كلمة مرور DATABASE_URL (بما فيها القيم المرمّزة URL-encoded).
+- ينسخ `scripts/bootstrap-admin.ts` متغيرات bootstrap والحقول اللازمة للمقارنة فقط، ثم يحذف BOOTSTRAP_ADMIN_EMAIL وBOOTSTRAP_ADMIN_PASSWORD من `process.env` قبل التحقق والاتصال. يمسح نسخة البيئة المؤقتة، ويصفر خاصية كلمة المرور المنسوخة والمتغير المحلي في `finally`، ولا يطبع بيانات الاعتماد.
+- أضيفت اختبارات لقبول بيانات مستقلة قوية ورفض بريد المثال وكلمة المرور placeholder وإعادة استخدام أسرار التطبيق وقاعدة البيانات، بما في ذلك كلمة مرور URL-encoded، والتأكد من عدم كشف القيم في رسائل الخطأ.
+- لم تُنفذ أي عملية bootstrap فعلية ولم تُنشأ أو تُغير حسابات؛ هذا تعديل تحقق على السكربت فقط. يجب حذف السر من بيئة provisioning وتدوير كلمة مرور المدير وفق دورة الحساب المعتمدة بعد التهيئة.
