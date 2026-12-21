@@ -14,6 +14,7 @@ import { StaffUsers } from './collections/StaffUsers'
 import { roleOf } from './access/roles'
 import { assertProductionEnvironment } from './lib/runtime-env'
 import { uploadPolicy } from './lib/upload-policy'
+import { cleanupFailedMediaUpload } from './lib/media-upload-compensation'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -48,6 +49,9 @@ const storagePlugins = s3Enabled
   : []
 
 export default buildConfig({
+  hooks: {
+    afterError: [cleanupFailedMediaUpload],
+  },
   admin: {
     user: StaffUsers.slug,
     importMap: {
