@@ -2,16 +2,18 @@ import config from '../src/payload.config'
 import { getPayload } from 'payload'
 import { assertBootstrapCredentials } from '../src/lib/runtime-env'
 
-const credentials = assertBootstrapCredentials({
+const bootstrapEnvironment = {
   ...process.env,
   BOOTSTRAP_ADMIN_EMAIL: process.env.BOOTSTRAP_ADMIN_EMAIL,
   BOOTSTRAP_ADMIN_PASSWORD: process.env.BOOTSTRAP_ADMIN_PASSWORD,
-})
-const email = credentials.email
-let password = credentials.password
+}
 
 delete process.env.BOOTSTRAP_ADMIN_EMAIL
 delete process.env.BOOTSTRAP_ADMIN_PASSWORD
+
+const credentials = assertBootstrapCredentials(bootstrapEnvironment)
+const email = credentials.email
+let password = credentials.password
 
 let payload: Awaited<ReturnType<typeof getPayload>> | undefined
 
