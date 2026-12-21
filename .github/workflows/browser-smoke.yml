@@ -71,12 +71,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Apply versioned Payload migrations with schema push disabled
-        env:
-          NODE_ENV: production
-          NEXT_PUBLIC_SERVER_URL: https://compass-ci.example.test
-        run: pnpm db:migrate && pnpm db:migrate:status
-
       - name: Generate ephemeral application and E2E secrets
         shell: bash
         run: |
@@ -91,6 +85,12 @@ jobs:
             echo "CRON_SECRET=$cron_secret"
             echo "E2E_ADMIN_PASSWORD=$admin_password"
           } >> "$GITHUB_ENV"
+
+      - name: Apply versioned Payload migrations with schema push disabled
+        env:
+          NODE_ENV: production
+          NEXT_PUBLIC_SERVER_URL: https://compass-ci.example.test
+        run: pnpm db:migrate && pnpm db:migrate:status
 
       - name: Bootstrap isolated E2E administrator with production schema push disabled
         env:
