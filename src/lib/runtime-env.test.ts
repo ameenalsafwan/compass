@@ -156,3 +156,15 @@ test('bootstrap validation errors never disclose supplied credentials', () => {
     (error: unknown) => error instanceof Error && !error.message.includes(password),
   )
 })
+
+
+test('rejects reuse of the database URL password for the bootstrap administrator', () => {
+  const sharedPassword = 'a-shared-bootstrap-database-secret-0123456789'
+  assert.deepEqual(getBootstrapCredentialErrors({
+    BOOTSTRAP_ADMIN_EMAIL: 'admin@compass.com',
+    BOOTSTRAP_ADMIN_PASSWORD: sharedPassword,
+    DATABASE_URL: `postgresql://compass:${sharedPassword}@db.example.test:5432/compass`,
+  }), [
+    'BOOTSTRAP_ADMIN_PASSWORD must not reuse another application or infrastructure secret',
+  ])
+})
