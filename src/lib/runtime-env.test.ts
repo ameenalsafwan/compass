@@ -175,3 +175,15 @@ test('rejects reuse of the database URL password for the bootstrap administrator
     'BOOTSTRAP_ADMIN_PASSWORD must not reuse another application or infrastructure secret',
   ])
 })
+
+
+test('detects bootstrap password reuse when the database URL encodes special characters', () => {
+  const sharedPassword = 'a-shared-bootstrap-database-secret@0123456789'
+  assert.deepEqual(getBootstrapCredentialErrors({
+    BOOTSTRAP_ADMIN_EMAIL: 'admin@compass.com',
+    BOOTSTRAP_ADMIN_PASSWORD: sharedPassword,
+    DATABASE_URL: `postgresql://compass:${encodeURIComponent(sharedPassword)}@db.example.test:5432/compass`,
+  }), [
+    'BOOTSTRAP_ADMIN_PASSWORD must not reuse another application or infrastructure secret',
+  ])
+})
