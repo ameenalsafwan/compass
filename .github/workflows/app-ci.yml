@@ -51,6 +51,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Apply versioned Payload migrations with schema push disabled
+        env:
+          NODE_ENV: production
+        run: pnpm db:migrate
+
       - name: Audit production dependencies
         run: |
           pnpm audit --prod --json --audit-level moderate > audit-report.json || test "$?" -eq 1
