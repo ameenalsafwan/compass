@@ -1,0 +1,25 @@
+name: Actions runner initialization diagnostic
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - ".github/workflows/actions-runner-diagnostic.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runner-initialization:
+    name: Verify runner reaches first step
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm job step initialization
+        shell: bash
+        run: |
+          printf 'runner_initialized=true\n'
+          printf 'event=%s\n' "$GITHUB_EVENT_NAME"
+          printf 'runner_os=%s\n' "$RUNNER_OS"
+          date -u
