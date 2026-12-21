@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import test from 'node:test'
+
+type TestRequest = {
+  context: Record<string, unknown>
+  file: { data: Buffer; size: number }
+  payloadUploadSizes: Record<string, Buffer>
+  query: Record<string, unknown>
+  payload: {
+    update: (...args: unknown[]) => Promise<unknown>
+    logger: { error: (entry: unknown) => void }
+  }
+}
+
+type DeleteCall = { filename: string; storageFilePath: string }
+
+const storageS3Entry = fileURLToPath(import.meta.resolve('@payloadcms/storage-s3'))
+const requireFromStorageS3 = createRequire(storageS3Entry)
+const cloudStorageEntry = requireFromStorageS3.resolve('@payloadcms/plugin-cloud-storage')
+const afterChangeURL = pathToFileURL(
+  resolve(dirname(cloudStorageEntry), 'hooks/afterChange.js'),
+).href
+
+const loadAfterChangeHook = async () => {
+  const module = await import(afterChangeURL)
+  return module.getAfterChangeHook as (options: unknown) => (args: unknown) => Promise<unknown>
+}
+
+const makeDoc = (filename = 'original.png') => ({
+  id: 'media-record-1',
+  filename,
+  mimeType: 'image/png',
+  sizes: {
+    card: { filename: filename.replace('.png', '-card.png'), mimeType: 'image/png' },
+    wide: { filename: filename.replace('.png', '-wide.png'), mimeType: 'image/png' },
+  },
+})
+
+const makeRequest = (updateError?: Error) => {
+  const updates: unknown[] = []
+  const logs: unknown[] = []
+  const originalUpdate = async (...args: unknown[]) => {
+    updates.push(args[0])
+    if (updateError) {
+      throw updateError
+    }
+    return {}
+  }
+  const req: TestRequest = {
+    context: {},
+    file: { data: Buffer.from('original-file'), size: 13 },
+    payloadUploadSizes: {
+      card: Buffer.from('card-size'),
+      wide: Buffer.from('wide-size'),
+    },
+    query: {},
+    payload: {
+      update: originalUpdate,
+      logger: { error: (entry) => logs.push(entry) },
+    },
+  }
+  return { req, updates, logs, originalUpdate }
+}
+
+const makeHook = async (
+  adapter: unknown,
+  req: TestRequest,
+  operation: 'create' | 'update' = 'create',
+  previousDoc?: unknown,
+) => {
+  const getAfterChangeHook = await loadAfterChangeHook()
+  const hook = getAfterChangeHook({
+    adapter,
+    collection: { slug: 'media' },
+    collectionPrefix: 'media',
+    useCompositePrefixes: false,
+  })
+  return hook({
+    doc: makeDoc(),
+    operation,
+    previousDoc,
+    req,
+  })
+}
+
+test('waits for all cloud uploads and compensates attempted objects after a sibling failure', async () => {
+  let releaseSlowUpload!: () => void
+  const slowGate = new Promise<void>((resolveGate) => {
+    releaseSlowUpload = resolveGate
+  })
+  let markSlowStarted!: () => void
+  const slowStarted = new Promise<void>((resolveStarted) => {
+    markSlowStarted = resolveStarted
+  })
+  let markFailureStarted!: () => void
+  const failureStarted = new Promise<void>((resolveStarted) => {
+    markFailureStarted = resolveStarted
+  })
+  const deleteCalls: DeleteCall[] = []
+  const { req, updates, logs, originalUpdate } = makeRequest()
+  const adapter = {
+    handleUpload: async ({ file }: { file: { filename: string } }) => {
+      if (file.filename === 'original.png') {
+        markSlowStarted()
+        await slowGate
+        return { objectId: 'slow-object' }
+      }
+      if (file.filename === 'original-card.png') {
+        markFailureStarted()
+        throw new Error('controlled cloud upload failure')
+      }
+      return { objectId: 'wide-object' }
+    },
+    handleDelete: async ({ filename, storageFilePath }: DeleteCall) => {
+      deleteCalls.push({ filename, storageFilePath })
+      if (filename === 'original-card.png') {
+        throw new Error('controlled cleanup failure')
+      }
+    },
+  }
+
+  let settled = false
+  const promise = makeHook(adapter, req).then(
+    (result) => {
+      settled = true
+      return result
+    },
+    (error: unknown) => {
+      settled = true
+      throw error
+    },
+  )
+
+  try {
+    await Promise.all([slowStarted, failureStarted])
+    await new Promise<void>((resolveTurn) => setImmediate(resolveTurn))
+    assert.equal(settled, false)
+    assert.equal(deleteCalls.length, 0)
+    releaseSlowUpload()
+    await assert.rejects(promise, /controlled cloud upload failure/)
+  } finally {
+    releaseSlowUpload()
+  }
+
+  assert.equal(updates.length, 0)
+  assert.equal(req.payload.update, originalUpdate)
+  assert.equal(deleteCalls.length, 3)
+  assert.deepEqual(
+    deleteCalls.map((call) => call.filename).sort(),
+    ['original-card.png', 'original-wide.png', 'original.png'],
+  )
+  assert.equal(
+    logs.some((entry) => JSON.stringify(entry).includes('Failed to compensate a cloud-storage upload')),
+    true,
+  )
+})
+
+test('compensates new cloud objects when metadata persistence fails without deleting reused previous keys', async () => {
+  const deleteCalls: DeleteCall[] = []
+  const metadataError = new Error('controlled metadata persistence failure')
+  const { req, updates } = makeRequest(metadataError)
+  const adapter = {
+    handleUpload: async ({ file }: { file: { filename: string } }) => ({
+      objectId: file.filename,
+    }),
+    handleDelete: async ({ filename, storageFilePath }: DeleteCall) => {
+      deleteCalls.push({ filename, storageFilePath })
+    },
+  }
+  const previousDoc = {
+    ...makeDoc(),
+    sizes: {
+      card: { filename: 'original-card.png', mimeType: 'image/png' },
+    },
+  }
+
+  await assert.rejects(
+    makeHook(adapter, req, 'update', previousDoc),
+    /controlled metadata persistence failure/,
+  )
+
+  assert.equal(updates.length, 1)
+  assert.deepEqual(
+    deleteCalls.map((call) => call.filename),
+    ['original-wide.png'],
+  )
+})
+
+test('does not delete new objects when deleting previous objects fails during an update', async () => {
+  const deleteCalls: DeleteCall[] = []
+  const { req } = makeRequest()
+  const adapter = {
+    handleUpload: async ({ file }: { file: { filename: string } }) => ({
+      objectId: file.filename,
+    }),
+    handleDelete: async ({ filename, storageFilePath }: DeleteCall) => {
+      deleteCalls.push({ filename, storageFilePath })
+      if (filename === 'old.png') {
+        throw new Error('controlled previous-object deletion failure')
+      }
+    },
+  }
+  const previousDoc = {
+    ...makeDoc('old.png'),
+    sizes: {},
+  }
+
+  await assert.rejects(
+    makeHook(adapter, req, 'update', previousDoc),
+    /controlled previous-object deletion failure/,
+  )
+
+  assert.deepEqual(
+    deleteCalls.map((call) => call.filename),
+    ['old.png'],
+  )
+})
