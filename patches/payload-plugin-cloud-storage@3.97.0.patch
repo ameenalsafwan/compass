@@ -172,8 +172,7 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +        req.payload = originalPayload;
 +    }
 +};
-+//# sourceMappingURL=afterChange.js.map
-
++//# sourceMappingURL=afterChange.js.map 
 diff --git a/dist/index.js b/dist/index.js
 --- a/dist/index.js
 +++ b/dist/index.js
