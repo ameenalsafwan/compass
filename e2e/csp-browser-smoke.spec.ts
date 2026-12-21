@@ -40,28 +40,17 @@ const browserAPI = async (
   page: Page,
   method: string,
   path: string,
-  data?: Record<string, unknown>,
+  data?: unknown,
 ): Promise<APIResult> => {
-  const requestBody = data === undefined ? undefined : JSON.stringify(data)
-  return page.evaluate(
-    async ({ requestMethod, requestPath, requestBody }) => {
-      const response = await fetch(requestPath, {
-        method: requestMethod,
-        headers: requestBody === undefined ? undefined : { 'Content-Type': 'application/json' },
-        body: requestBody,
-        credentials: 'same-origin',
-      })
-      const text = await response.text()
-      let body: unknown = text
-      try {
-        body = JSON.parse(text)
-      } catch {
-        // Keep the original response text for useful failure output.
-      }
-      return { status: response.status, body }
-    },
-    { requestMethod: method, requestPath: path, requestBody },
-  )
+  const response = await page.context().request.fetch(path, { method, data })
+  const text = await response.text()
+  let body: unknown = text
+  try {
+    body = JSON.parse(text)
+  } catch {
+    // Keep the original response text for useful failure output.
+  }
+  return { status: response.status(), body }
 }
 
 test('admin login, editor navigation, media upload, and public article rendering respect the current CSP baseline', async ({
@@ -75,11 +64,15 @@ test('admin login, editor navigation, media upload, and public article rendering
   expect(password, 'E2E_ADMIN_PASSWORD must be configured').toBeTruthy()
 
   const pageErrors: string[] = []
+  const consoleErrors: string[] = []
   const sameOriginFailures: string[] = []
   const serverErrors: string[] = []
   const fontRequests: string[] = []
 
   page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
   page.on('requestfailed', (request) => {
     const url = new URL(request.url())
     const error = request.failure()?.errorText ?? ''
@@ -305,6 +298,7 @@ test('admin login, editor navigation, media upload, and public article rendering
 
     expect(fontRequests).toContain('https://fonts.googleapis.com')
     expect(pageErrors).toEqual([])
+    expect(consoleErrors).toEqual([])
     expect(sameOriginFailures).toEqual([])
     expect(serverErrors).toEqual([])
 
