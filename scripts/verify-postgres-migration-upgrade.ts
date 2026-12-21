@@ -1,10 +1,13 @@
 import { getPayload, type Migration } from 'payload'
 
-import config from '../src/payload.config'
 import { bootstrapInitialAdministrator } from '../src/lib/bootstrap-admin'
 import { migrations } from '../src/migrations'
 
-const email = process.env.BOOTSTRAP_ADMIN_EMAIL
+const bootstrapEnvironment = { ...process.env }
+const email = bootstrapEnvironment.BOOTSTRAP_ADMIN_EMAIL
+
+delete process.env.BOOTSTRAP_ADMIN_EMAIL
+delete process.env.BOOTSTRAP_ADMIN_PASSWORD
 
 if (!email) {
   throw new Error('BOOTSTRAP_ADMIN_EMAIL is required for the PostgreSQL migration upgrade test.')
@@ -17,13 +20,16 @@ if (!initialMigration || !upgradeMigration) {
   throw new Error('The PostgreSQL migration upgrade test requires at least two registered migrations.')
 }
 
-const payload = await getPayload({ config })
+let payload: Awaited<ReturnType<typeof getPayload>> | undefined
 
 try {
+  const { default: config } = await import('../src/payload.config')
+  payload = await getPayload({ config })
+
   await payload.db.migrate({ migrations: [initialMigration as unknown as Migration] })
 
   const created = await bootstrapInitialAdministrator({
-    environment: process.env,
+    environment: bootstrapEnvironment,
     payload,
   })
 
@@ -51,5 +57,7 @@ try {
   await payload.db.migrateStatus()
   console.log('PostgreSQL migration upgrade preserved the existing administrator record.')
 } finally {
-  await payload.destroy()
+  bootstrapEnvironment.BOOTSTRAP_ADMIN_EMAIL = undefined
+  bootstrapEnvironment.BOOTSTRAP_ADMIN_PASSWORD = undefined
+  await payload?.destroy()
 }
