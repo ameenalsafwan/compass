@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import test from 'node:test'
 import { createLocalReq, getPayload } from 'payload'
 
-import config from '../payload.config.js'
+import config from '../payload.config'
 
 test('cleanup job deletion follows the surrounding Payload transaction', async () => {
   const payload = await getPayload({ config })
-  const suffix = crypto.randomUUID()
+  const suffix = randomUUID()
   const makeJob = () =>
     payload.jobs.queue({
       task: 'cleanupCloudStorageObject',
@@ -49,7 +50,11 @@ test('cleanup job deletion follows the surrounding Payload transaction', async (
     assert.equal(restoredJob.id, rollbackJob.id)
   } finally {
     if (rollbackTransactionID) {
-      await payload.db.rollbackTransaction(rollbackTransactionID).catch(() => undefined)
+      try {
+        await payload.db.rollbackTransaction(rollbackTransactionID)
+      } catch {
+        // The transaction may already have been rolled back by the database adapter.
+      }
     }
     await payload.delete({
       collection: 'payload-jobs',
