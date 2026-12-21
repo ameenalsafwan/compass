@@ -538,8 +538,7 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     }
 
     const invalidImageFilename = `invalid-image-${suffix}.png`
-    const corruptedPng = Uint8Array.from(png)
-    corruptedPng.fill(0, 8)
+    const corruptedPng = Uint8Array.from(png.subarray(0, 33))
     const invalidImageForm = new FormData()
     invalidImageForm.append(
       'file',
