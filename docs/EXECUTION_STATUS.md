@@ -594,8 +594,6 @@
 
 ## 66. تعويض فشل رفع cloud adapter — 2026-12-21
 
-- أُعيد تأسيس فرع PR #77 على أحدث `main` بعد إضافة جرد CSP، مع الحفاظ على سجل MFA وجرد CSP في وثائق المشروع؛ المقارنة الحالية لا تظهر commits خلف `main`.
-
 - أضيفت رقعة pnpm دقيقة لـ`@payloadcms/plugin-cloud-storage@3.97.0` في `patches/payload-plugin-cloud-storage@3.97.0.patch`. أعيد تصدير `getAfterChangeHook` بغلاف حول التنفيذ الأصلي؛ يلتقط أخطاء `GeneratedAdapter.handleUpload` ويعيد علامة فشل داخلية حتى تنتظر `Promise.all` جميع عمليات الرفع الشقيقة، ثم يمنع تحديث metadata ويعيد الخطأ الأصلي.
 - عند فشل رفع أو تحديث metadata، يحذف الغلاف مفاتيح الكائنات الجديدة التي بدأت محاولات رفعها عبر `adapter.handleDelete`. يدمج metadata الناجحة بترتيب الملفات، ويتجنب حذف المفاتيح التي ما زال `previousDoc` يشير إليها. إذا بدأ حذف الكائنات السابقة وفشل، يتجنب حذف الكائنات الجديدة حتى لا يزيد rollback سوءاً بعد حذف جزئي للقديم.
 - أضيف `src/lib/cloud-storage-upload-compensation.test.ts` باختبارات fake adapter: كتابة بطيئة مع فشل شقيق، وفشل حفظ metadata، وتعارض مفتاح مع السجل السابق، وفشل حذف كائن سابق. فشل cleanup لا يحجب الخطأ الأصلي.
@@ -620,10 +618,11 @@
 - لم تُضف report-only أو report-uri/report-to لعدم وجود collector/retention destination معتمد. لم تتغير رؤوس الاستجابة.
 - الخطوة التالية: Playwright/Chromium browser smoke tests لـadmin login/editor navigation/media upload/public article مع التقاط console/network/CSP violation events، قبل أي سياسة أشد.
 
-## 69. رصد فشل تسجيل دخول الموظفين — 2026-12-21
 
-- أُضيف تمييز طلبات login لمجموعة staff-users عبر `beforeOperation` في Payload 3.97.0، والتقاط أخطاء `AuthenticationError` و`LockedAuth` عبر root `afterError` لمسارات HTTP.
-- تسجل المراقبة أحداثاً منظمة من دون بريد أو اسم مستخدم أو معرف حساب أو IP أو headers/body أو كلمة مرور أو JWT أو cookies. لا تُنشأ AuditEvents لممثل مجهول ولا يُستنتج الحساب من قيمة الإدخال.
-- أضيف تجميع محدود داخل العملية: سجل واحد لكل فئة (`invalid_credentials` و`locked_account`) في نافذة 60 ثانية، مع عدّ المحاولات المكبوتة في السجل التالي. لا يتغير سلوك قفل Payload (5 محاولات، 10 دقائق).
-- اختبارات الوحدة تغطي التصنيف والتجميع وفشل logger؛ واختبار HTTP على PostgreSQL يغطي حساباً موجوداً بكلمة مرور خاطئة، وحساباً غير موجود، ومحاولة الدخول بعد القفل، ويتحقق من غياب البيانات الحساسة من السجلات.
-- حدود التنفيذ: العدادات محلية لكل عملية وتُعاد عند إعادة التشغيل؛ لا يوجد تجميع عالمي بين العمال أو تنبيه/احتفاظ مركزي معتمد. وثيقة التفاصيل: `docs/STAFF_LOGIN_MONITORING.md`، والمتابعة Issue #22.
+## 69. إضافة اختبارات CSP داخل متصفح حقيقي — 2026-12-21
+
+- أضيف `@playwright/test@1.66.1` كاعتماد تطوير مثبت مع Chromium فقط، و`playwright.config.ts` و`e2e/csp-browser-smoke.spec.ts`.
+- الاختبار ينشئ مدير E2E معزولاً في PostgreSQL، ويسجل الدخول إلى Payload admin، ويتنقل إلى Articles، ويرفع صورة PNG مولدة داخل الاختبار مع بيانات حقوق صريحة، ثم ينشئ مقالاً ويعتمده وينشره عبر جلسة المدير ويختبر عرضه العام وصورة الغلاف وJSON-LD.
+- يجمع الاختبار CSP response headers و`securitypolicyviolation` وpage errors وsame-origin request/server failures وطلبات Google Fonts وأصل صورة Payload.
+- أضيف `.github/workflows/browser-smoke.yml` بمخدم PostgreSQL مؤقت وأسرار عشوائية خاصة بالـCI، ولا يعتمد على مزود تخزين أو تقرير خارجي. أضيفت مخرجات Playwright إلى `.gitignore`.
+- لا تتغير رؤوس CSP ولا يضاف report-only؛ الاختبار يثبت baseline الحالي فقط. نتائج CI النهائية مطلوبة قبل اعتبار smoke suite معتمدة.
