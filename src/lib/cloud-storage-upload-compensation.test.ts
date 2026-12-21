@@ -364,9 +364,9 @@ test('registers an S3 cleanup task that preserves objects still referenced by th
     collections: [{ slug: 'media', fields: [], upload: { imageSizes: [] } }],
     jobs: { tasks: [existingTask] },
   } as never)
-  const cleanupTask = config.jobs?.tasks?.find((task) => task.slug === 'cloud-storage-cleanup-media')
+  const cleanupTask = config.jobs?.tasks?.find((task: { slug: string }) => task.slug === 'cloud-storage-cleanup-media')
   assert.ok(cleanupTask)
-  assert.equal(config.jobs?.tasks?.some((task) => task.slug === 'existing-task'), true)
+  assert.equal(config.jobs?.tasks?.some((task: { slug: string }) => task.slug === 'existing-task'), true)
   assert.equal(cleanupTask.retries?.attempts, 5)
   assert.equal(cleanupTask.retries?.backoff?.type, 'exponential')
 
@@ -426,7 +426,7 @@ test('deletes an S3 object only when the current media document no longer refere
     collections: [{ slug: 'media', fields: [], upload: { imageSizes: [] } }],
     jobs: { tasks: [] },
   } as never)
-  const cleanupTask = config.jobs?.tasks?.find((task) => task.slug === 'cloud-storage-cleanup-media')
+  const cleanupTask = config.jobs?.tasks?.find((task: { slug: string }) => task.slug === 'cloud-storage-cleanup-media')
   assert.ok(cleanupTask)
   const pathModule = await import(storagePathURL)
   const prefixModule = await import(prefixURL)
@@ -482,7 +482,7 @@ test('does not register durable cleanup tasks for versioned collections', async 
     jobs: { tasks: [] },
   } as never)
 
-  assert.equal(config.jobs?.tasks?.some((task) => task.slug === 'cloud-storage-cleanup-media'), false)
+  assert.equal(config.jobs?.tasks?.some((task: { slug: string }) => task.slug === 'cloud-storage-cleanup-media'), false)
 })
 
 test('rethrows cleanup failures so the Payload job runner can retry them', async () => {
@@ -509,7 +509,7 @@ test('rethrows cleanup failures so the Payload job runner can retry them', async
     collections: [{ slug: 'media', fields: [], upload: { imageSizes: [] } }],
     jobs: { tasks: [] },
   } as never)
-  const cleanupTask = config.jobs?.tasks?.find((task) => task.slug === 'cloud-storage-cleanup-media')
+  const cleanupTask = config.jobs?.tasks?.find((task: { slug: string }) => task.slug === 'cloud-storage-cleanup-media')
   assert.ok(cleanupTask)
   const input = {
     docID: 'media-record-1',
