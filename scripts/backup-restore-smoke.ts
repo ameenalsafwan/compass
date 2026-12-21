@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -17,7 +16,6 @@ async function main(): Promise<void> {
     throw new Error('DATABASE_URL and BACKUP_ENCRYPTION_KEY are required.')
   }
 
-  const sourceUrl = new URL(databaseUrl)
   const targetDatabase = 'compass_backup_restore_smoke'
   const adminUrl = new URL(databaseUrl)
   adminUrl.pathname = '/postgres'
@@ -64,7 +62,7 @@ async function main(): Promise<void> {
     ], source.env)
 
     await writeFile(path.join(temporaryDirectory, 'seed.tmp'), 'seed')
-    await import('node:fs/promises').then(({ mkdir }) => mkdir(mediaDirectory))
+    await mkdir(mediaDirectory)
     await writeFile(path.join(mediaDirectory, 'synthetic-media.bin'), mediaPayload)
 
     const backup = await createBackup({
@@ -121,7 +119,7 @@ async function main(): Promise<void> {
     )
     await assert.rejects(stat(tamperedRoot), { code: 'ENOENT' })
 
-    await import('node:fs/promises').then(({ mkdir }) => mkdir(protectedRoot))
+    await mkdir(protectedRoot)
     const sentinel = path.join(protectedRoot, 'keep.txt')
     await writeFile(sentinel, 'existing-data-must-not-be-deleted')
     await assert.rejects(
