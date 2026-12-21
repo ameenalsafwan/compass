@@ -705,6 +705,20 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     assert.equal(editorMedia.rightsVerified, false)
     assert.equal(editorMedia.rightsReviewedAt ?? null, null)
 
+    const reviewerMedia = await uploadMedia(tokens.get('reviewer')!, true, spoofedDate)
+    assert.equal(reviewerMedia.rightsVerified, false)
+    assert.equal(reviewerMedia.rightsReviewedAt ?? null, null)
+
+    const reviewerUpdate = await jsonRequest(
+      'PATCH',
+      `media/${reviewerMedia.id}`,
+      tokens.get('reviewer')!,
+      { rightsVerified: true },
+    )
+    assert.equal(reviewerUpdate.status, 200, await reviewerUpdate.clone().text())
+    const reviewerUpdatedDoc = await responseDocument(reviewerUpdate)
+    assert.equal(reviewerUpdatedDoc.rightsVerified, false)
+
     const editorUpdate = await jsonRequest(
       'PATCH',
       `media/${editorMedia.id}`,
