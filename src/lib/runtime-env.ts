@@ -159,18 +159,7 @@ export const getBootstrapCredentialErrors = (env: Environment): string[] => {
   const email = env.BOOTSTRAP_ADMIN_EMAIL?.trim()
   const password = env.BOOTSTRAP_ADMIN_PASSWORD
   const errors: string[] = []
-  let databasePassword: string | undefined
-
-  try {
-    const encodedPassword = env.DATABASE_URL ? new URL(env.DATABASE_URL).password : ''
-    try {
-      databasePassword = decodeURIComponent(encodedPassword)
-    } catch {
-      databasePassword = encodedPassword
-    }
-  } catch {
-    databasePassword = undefined
-  }
+  const databasePassword = getDatabaseURLPassword(env.DATABASE_URL)
 
   if (!email) {
     errors.push('BOOTSTRAP_ADMIN_EMAIL is required')
