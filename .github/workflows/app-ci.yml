@@ -54,7 +54,7 @@ jobs:
       - name: Apply versioned Payload migrations with schema push disabled
         env:
           NODE_ENV: production
-        run: pnpm db:migrate
+        run: pnpm db:migrate && pnpm db:migrate:status
 
       - name: Audit production dependencies
         run: |
