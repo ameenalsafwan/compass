@@ -31,8 +31,5 @@ export default defineConfig({
     url: `${baseURL}/admin/login`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: {
-      NEXT_PUBLIC_SERVER_URL: baseURL,
-    },
   },
 })
