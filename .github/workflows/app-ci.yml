@@ -59,6 +59,9 @@ jobs:
           pnpm payload migrate:create initial --force-accept-warning
           echo "----- GENERATED MIGRATION FILES -----"
           find src/migrations -maxdepth 1 -type f -print -exec cat {} \;
+          NODE_ENV=production pnpm payload migrate
+          NODE_ENV=production pnpm payload migrate:status
+          NODE_ENV=production BOOTSTRAP_ADMIN_EMAIL=ci-migration-admin@compass.com BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 32)" pnpm bootstrap:admin
 
       - name: Audit production dependencies
         run: |
