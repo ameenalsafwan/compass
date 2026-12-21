@@ -6,6 +6,9 @@ on:
       - 'src/app/**'
       - 'src/collections/**'
       - 'src/lib/security-headers.ts'
+      - 'src/lib/runtime-env.ts'
+      - 'scripts/bootstrap-admin.ts'
+      - 'scripts/prepare-e2e-schema.ts'
       - 'src/lib/image-srcset.ts'
       - 'src/payload.config.ts'
       - 'playwright.config.ts'
@@ -20,6 +23,8 @@ on:
       - 'src/app/**'
       - 'src/collections/**'
       - 'src/lib/security-headers.ts'
+      - 'src/lib/runtime-env.ts'
+      - 'scripts/bootstrap-admin.ts'
       - 'src/lib/image-srcset.ts'
       - 'src/payload.config.ts'
       - 'playwright.config.ts'
@@ -86,10 +91,13 @@ jobs:
             echo "E2E_ADMIN_PASSWORD=$admin_password"
           } >> "$GITHUB_ENV"
 
+      - name: Prepare isolated E2E database schema
+        run: NODE_ENV=development E2E_SCHEMA_PUSH=1 pnpm prepare:e2e-schema
+
       - name: Bootstrap isolated E2E administrator
         env:
           BOOTSTRAP_ADMIN_EMAIL: e2e-admin@compass.dev
-        run: BOOTSTRAP_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" pnpm bootstrap:admin
+        run: NODE_ENV=production NEXT_PUBLIC_SERVER_URL=https://compass-ci.example.test BOOTSTRAP_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" pnpm bootstrap:admin
 
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
