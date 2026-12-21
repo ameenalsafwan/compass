@@ -705,20 +705,48 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     assert.equal(editorMedia.rightsVerified, false)
     assert.equal(editorMedia.rightsReviewedAt ?? null, null)
 
-    const reviewerMedia = await uploadMedia(tokens.get('reviewer')!, true, spoofedDate)
-    assert.equal(reviewerMedia.rightsVerified, false)
-    assert.equal(reviewerMedia.rightsReviewedAt ?? null, null)
+    const reviewerUploadForm = new FormData()
+    const reviewerUploadBytes = Uint8Array.from(png)
+    reviewerUploadForm.append(
+      'file',
+      new File([reviewerUploadBytes.buffer as ArrayBuffer], 'reviewer-rights-test.png', {
+        type: 'image/png',
+      }),
+    )
+    reviewerUploadForm.append(
+      '_payload',
+      JSON.stringify({
+        rightsHolder: 'Compass integration test',
+        licenseName: 'Test license',
+        licenseEvidence: 'Synthetic fixture for automated REST testing',
+        rightsVerified: true,
+        rightsReviewedAt: spoofedDate,
+      }),
+    )
+    const reviewerUpload = await invoke('POST', 'media', {
+      method: 'POST',
+      headers: { authorization: `JWT ${tokens.get('reviewer')!}` },
+      body: reviewerUploadForm,
+    })
+    assert.equal(reviewerUpload.status, 403, await reviewerUpload.clone().text())
 
     const reviewerUpdate = await jsonRequest(
       'PATCH',
-      `media/${reviewerMedia.id}`,
+      `media/${editorMedia.id}`,
       tokens.get('reviewer')!,
       { rightsVerified: true, rightsReviewedAt: spoofedDate },
     )
-    assert.equal(reviewerUpdate.status, 200, await reviewerUpdate.clone().text())
-    const reviewerUpdatedDoc = await responseDocument(reviewerUpdate)
-    assert.equal(reviewerUpdatedDoc.rightsVerified, false)
-    assert.equal(reviewerUpdatedDoc.rightsReviewedAt ?? null, null)
+    assert.equal(reviewerUpdate.status, 403, await reviewerUpdate.clone().text())
+
+    const unchangedEditorMedia = await jsonRequest(
+      'GET',
+      `media/${editorMedia.id}`,
+      tokens.get('administrator')!,
+    )
+    assert.equal(unchangedEditorMedia.status, 200, await unchangedEditorMedia.clone().text())
+    const unchangedEditorDoc = await responseDocument(unchangedEditorMedia)
+    assert.equal(unchangedEditorDoc.rightsVerified, false)
+    assert.equal(unchangedEditorDoc.rightsReviewedAt ?? null, null)
 
     const editorUpdate = await jsonRequest(
       'PATCH',
