@@ -62,7 +62,7 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +                        storageFilePath
 +                    },
 +                    queue: 'storage-cleanup',
-+                    waitUntil: new Date(Date.now() + 15 * 60 * 1000),
++                    waitUntil: new Date(Date.now() + 24 * 60 * 60 * 1000),
 +                    overrideAccess: true
 +                });
 +                state.files.push({
