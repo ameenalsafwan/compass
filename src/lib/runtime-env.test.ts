@@ -100,3 +100,57 @@ test('does not include supplied secret values in validation errors', () => {
 
   assert.equal(result.includes(secret), false)
 })
+
+
+test('accepts a unique long bootstrap password and a non-placeholder email', () => {
+  const env = {
+    BOOTSTRAP_ADMIN_EMAIL: 'editor@compass.example.test.invalid',
+    BOOTSTRAP_ADMIN_PASSWORD: 'a-unique-bootstrap-password-with-strong-randomness-0123456789',
+    PAYLOAD_SECRET: 'a-different-payload-secret-with-more-than-32-characters',
+    CRON_SECRET: 'a-different-cron-secret-with-more-than-32-characters',
+  }
+
+  assert.deepEqual(getBootstrapCredentialErrors(env), [])
+  assert.deepEqual(assertBootstrapCredentials(env), {
+    email: env.BOOTSTRAP_ADMIN_EMAIL,
+    password: env.BOOTSTRAP_ADMIN_PASSWORD,
+  })
+})
+
+test('rejects example bootstrap emails, placeholder passwords, and reused secrets', () => {
+  assert.deepEqual(getBootstrapCredentialErrors({
+    BOOTSTRAP_ADMIN_EMAIL: 'admin@example.com',
+    BOOTSTRAP_ADMIN_PASSWORD: 'replace-with-a-unique-strong-password',
+  }), [
+    'BOOTSTRAP_ADMIN_EMAIL must not use a reserved example domain',
+    'BOOTSTRAP_ADMIN_PASSWORD must be a non-placeholder value of at least 32 characters',
+  ])
+
+  const reusedPassword = 'a-shared-secret-that-must-never-be-reused-0123456789'
+  assert.deepEqual(getBootstrapCredentialErrors({
+    BOOTSTRAP_ADMIN_EMAIL: 'admin@compass.example.test.invalid',
+    BOOTSTRAP_ADMIN_PASSWORD: reusedPassword,
+    PAYLOAD_SECRET: reusedPassword,
+  }), [
+    'BOOTSTRAP_ADMIN_PASSWORD must not reuse another application or infrastructure secret',
+  ])
+})
+
+test('bootstrap validation errors never disclose supplied credentials', () => {
+  const email = 'admin@example.com'
+  const password = 'replace-with-a-secret-that-must-not-appear'
+  const result = getBootstrapCredentialErrors({
+    BOOTSTRAP_ADMIN_EMAIL: email,
+    BOOTSTRAP_ADMIN_PASSWORD: password,
+  }).join(' ')
+
+  assert.equal(result.includes(email), false)
+  assert.equal(result.includes(password), false)
+  assert.throws(
+    () => assertBootstrapCredentials({
+      BOOTSTRAP_ADMIN_EMAIL: email,
+      BOOTSTRAP_ADMIN_PASSWORD: password,
+    }),
+    (error: unknown) => error instanceof Error && !error.message.includes(password),
+  )
+})
