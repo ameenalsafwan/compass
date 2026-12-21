@@ -3,7 +3,10 @@ import { hasPublishedArticleUsingMedia } from '../lib/published-media-usage'
 import { toSafeHttpUrl } from '../lib/external-url'
 import { allowRoles, manageMediaRights, roleOf, verifiedMediaOrStaff } from '../access/roles'
 import { recordAuditEvent } from '../lib/audit-event'
-import { captureMediaUploadForCompensation } from '../lib/media-upload-compensation'
+import {
+  captureMediaUploadForCompensation,
+  finalizeMediaUploadCompensation,
+} from '../lib/media-upload-compensation'
 
 const rightsMetadataFields = [
   'sourceUrl',
@@ -166,6 +169,7 @@ export const Media: CollectionConfig = {
             targetCollection: 'media',
             targetID: doc.id,
           })
+          await finalizeMediaUploadCompensation({ req })
           return doc
         }
 
@@ -193,6 +197,7 @@ export const Media: CollectionConfig = {
             nextValue: String(doc.rightsVerified ?? false),
           })
         }
+        await finalizeMediaUploadCompensation({ req })
         return doc
       },
     ],
