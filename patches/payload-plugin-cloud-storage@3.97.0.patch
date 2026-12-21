@@ -4,7 +4,7 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 @@ -12,1 +12,1 @@
 -export const getAfterChangeHook = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
 +const getAfterChangeHookUnsafe = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
-@@ -157,1 +157,272 @@
+@@ -157,1 +157,167 @@
 -//# sourceMappingURL=afterChange.js.map
 +export const getAfterChangeHook = (options)=>async (args)=>{
 +    const { adapter, collection, collectionPrefix, useCompositePrefixes } = options;
@@ -177,7 +177,7 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 diff --git a/dist/index.js b/dist/index.js
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -1,1 +1,76 @@
+@@ -1,1 +1,104 @@
 -export { cloudStoragePlugin } from './plugin.js'
 +import { cloudStoragePlugin as baseCloudStoragePlugin } from './plugin.js'
 +import { buildPrefixWithObjectKey } from './utilities/buildPrefixWithObjectKey.js'
