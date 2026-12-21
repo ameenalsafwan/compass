@@ -94,9 +94,6 @@ jobs:
           BOOTSTRAP_ADMIN_EMAIL: e2e-admin@compass.dev
         run: BOOTSTRAP_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" pnpm bootstrap:admin
 
-      - name: Generate Payload admin import map
-        run: pnpm generate:importmap
-
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
