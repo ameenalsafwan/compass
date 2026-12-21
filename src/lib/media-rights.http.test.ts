@@ -583,7 +583,10 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     const afterChangeFailureHook: (typeof mediaAfterChangeHooks)[number] = async ({ doc }) => {
       if (typeof doc.filename === 'string' && doc.filename.includes(afterChangeFailureMarker)) {
         afterChangeFailureFilenames.push(doc.filename)
-        for (const size of Object.values(doc.sizes ?? {})) {
+        const sizes = doc.sizes as
+          | Record<string, { filename?: unknown } | null | undefined>
+          | undefined
+        for (const size of Object.values(sizes ?? {})) {
           if (typeof size?.filename === 'string') {
             afterChangeFailureFilenames.push(size.filename)
           }
