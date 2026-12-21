@@ -16,9 +16,11 @@ const contextKey = '__compassMediaUploadCompensation'
 
 function makeRequest({
   transactionID = 'tx-media-upload',
+  noTransaction = false,
   queueError,
 }: {
   transactionID?: string
+  noTransaction?: boolean
   queueError?: Error
 } = {}) {
   const queued: unknown[] = []
@@ -28,7 +30,7 @@ function makeRequest({
   const req = {
     file: { name: 'upload.bin' },
     headers: { get: (name: string) => name === 'content-type' ? 'multipart/form-data; boundary=test' : null },
-    transactionID,
+    transactionID: noTransaction ? undefined : transactionID,
     context: {},
     payload: {
       jobs: {
@@ -130,7 +132,7 @@ test('deletes cleanup jobs in the media transaction after a successful local upl
 })
 
 test('keeps jobs queued when the media operation has no transaction', async () => {
-  const { req, queued, deleted } = makeRequest({ transactionID: undefined })
+  const { req, queued, deleted } = makeRequest({ noTransaction: true })
   await captureMediaUploadForCompensation({
     collection,
     data: { filename: 'article.png' },
