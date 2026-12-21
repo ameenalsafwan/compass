@@ -105,6 +105,13 @@ export const getBootstrapCredentialErrors = (env: Environment): string[] => {
   const email = env.BOOTSTRAP_ADMIN_EMAIL?.trim()
   const password = env.BOOTSTRAP_ADMIN_PASSWORD
   const errors: string[] = []
+  let databasePassword: string | undefined
+
+  try {
+    databasePassword = env.DATABASE_URL ? new URL(env.DATABASE_URL).password : undefined
+  } catch {
+    databasePassword = undefined
+  }
 
   if (!email) {
     errors.push('BOOTSTRAP_ADMIN_EMAIL is required')
@@ -132,6 +139,7 @@ export const getBootstrapCredentialErrors = (env: Environment): string[] => {
       env.CRON_SECRET,
       env.POSTGRES_PASSWORD,
       env.S3_SECRET_ACCESS_KEY,
+      databasePassword,
     ].some((secret) => Boolean(secret) && secret === password)
   ) {
     errors.push('BOOTSTRAP_ADMIN_PASSWORD must not reuse another application or infrastructure secret')
