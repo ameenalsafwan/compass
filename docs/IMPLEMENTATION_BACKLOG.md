@@ -266,3 +266,6 @@
 - 2026-12-21 | اكتمل تدقيق artifact المنشور `@purposeinplay/payload-totp@0.5.1`: AES-GCM وbcrypt وعمليات PostgreSQL الذرية اجتازت الفحص الأولي، لكن API hook يطبق على collections فقط ويعتمد على `req.user.totp.enabled` في JWT دون قراءة DB، ولا يغطي globals أو forceSetup لغير المسجلين أو الجلسات القديمة أو custom endpoints؛ لا يوجد `totpAccess` في exports المنشورة، وحقل `enabled` بلا منع field-level update. لا اعتماد للحزمة؛ Issue #24 تبقى مفتوحة حتى إصدار يعالج هذه الفجوات واختبارات COMPASS على PostgreSQL 3.97.x.
 
 - 2026-12-21 | اكتمل جرد مصادر CSP في `docs/CSP_SOURCE_INVENTORY.md`: Google Fonts مصدر خارجي للـCSS والـfont، صور المقالات من Payload ويمكن أن تصبح من S3 عند تفعيل adapter، ولم يظهر مصدر telemetry أو external auth أو iframe. لم تُشدّد السياسة ولم يُضف report-only لعدم وجود report collector/retention. الخطوة التالية Playwright Chromium لاختبار admin login/editor/media upload/public article مع التقاط CSP violations.
+
+
+- 2026-12-21 | أضيفت مراقبة فشل دخول الموظفين عبر `StaffUsers.beforeOperation` وPayload root `afterError` بعد التحقق من مصدر 3.97.0؛ تسجل فقط AuthenticationError وLockedAuth بفئتين مجمعتين محلياً كل 60 ثانية، دون هوية أو أسرار أو AuditEvent مجهول. اختبارات وحدة وHTTP على PostgreSQL تغطي الحساب الموجود/المجهول/المقفل. لا يزال تجميع السجلات بين العمال والاحتفاظ والتنبيه المركزي مرتبطاً بقرار بيئة التشغيل (Issue #22).
