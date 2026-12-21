@@ -1,6 +1,6 @@
 type Environment = Record<string, string | undefined>
 
-const isStrongSecret = (value: string): boolean =>
+export const isStrongSecret = (value: string): boolean =>
   value.length >= 32 && !/^(replace-with|change-me|example)/i.test(value)
 
 export const getProductionEnvironmentErrors = (
@@ -97,5 +97,74 @@ export const assertProductionEnvironment = (
   const errors = getProductionEnvironmentErrors(env, isProduction)
   if (errors.length > 0) {
     throw new Error(`Invalid production environment configuration: ${errors.join('; ')}`)
+  }
+}
+
+
+export const getBootstrapCredentialErrors = (env: Environment): string[] => {
+  const email = env.BOOTSTRAP_ADMIN_EMAIL?.trim()
+  const password = env.BOOTSTRAP_ADMIN_PASSWORD
+  const errors: string[] = []
+  let databasePassword: string | undefined
+
+  try {
+    const encodedPassword = env.DATABASE_URL ? new URL(env.DATABASE_URL).password : ''
+    try {
+      databasePassword = decodeURIComponent(encodedPassword)
+    } catch {
+      databasePassword = encodedPassword
+    }
+  } catch {
+    databasePassword = undefined
+  }
+
+  if (!email) {
+    errors.push('BOOTSTRAP_ADMIN_EMAIL is required')
+  } else {
+    const domain = email.split('@').at(-1)?.toLowerCase()
+    if (
+      domain === 'example.com' ||
+      domain === 'example.net' ||
+      domain === 'example.org' ||
+      domain === 'example.test' ||
+      domain === 'test' ||
+      domain?.endsWith('.test') ||
+      domain?.endsWith('.example') ||
+      domain?.endsWith('.invalid')
+    ) {
+      errors.push('BOOTSTRAP_ADMIN_EMAIL must not use a reserved example domain')
+    }
+  }
+
+  if (!password) {
+    errors.push('BOOTSTRAP_ADMIN_PASSWORD is required')
+  } else if (!isStrongSecret(password)) {
+    errors.push('BOOTSTRAP_ADMIN_PASSWORD must be a non-placeholder value of at least 32 characters')
+  } else if (
+    [
+      env.PAYLOAD_SECRET,
+      env.CRON_SECRET,
+      env.POSTGRES_PASSWORD,
+      env.S3_SECRET_ACCESS_KEY,
+      databasePassword,
+    ].some((secret) => Boolean(secret) && secret === password)
+  ) {
+    errors.push('BOOTSTRAP_ADMIN_PASSWORD must not reuse another application or infrastructure secret')
+  }
+
+  return errors
+}
+
+export const assertBootstrapCredentials = (
+  env: Environment,
+): { email: string; password: string } => {
+  const errors = getBootstrapCredentialErrors(env)
+  if (errors.length > 0) {
+    throw new Error(`Invalid bootstrap credentials: ${errors.join('; ')}`)
+  }
+
+  return {
+    email: env.BOOTSTRAP_ADMIN_EMAIL!.trim(),
+    password: env.BOOTSTRAP_ADMIN_PASSWORD!,
   }
 }

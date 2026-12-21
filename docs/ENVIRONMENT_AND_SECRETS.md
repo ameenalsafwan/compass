@@ -122,3 +122,20 @@ The repository does not establish the hosting provider, secret manager, identity
 | 2026-12-20 | Added fail-fast validation for required production database, Payload secret, and public-origin configuration; development remains unaffected. |
 
 | 2026-12-20 | Required a strong Cron secret, HTTPS-only public origin, and complete optional S3 configuration with HTTPS custom endpoints. |
+
+## 8. Bootstrap administrator credential safeguards
+
+The initial administrator bootstrap flow validates its credentials before account creation:
+
+- The email address must not use reserved example or test domains.
+- The password must be at least 32 characters, must not use a recognized placeholder prefix, and must not reuse the Payload, Cron, PostgreSQL, S3, or database-URL password.
+- Database URL password comparison accounts for percent-encoded characters.
+- Validation errors identify the failed requirement without including supplied credential values.
+- Bootstrap environment values are copied only for validation and then cleared from the temporary environment object; the bootstrap variables are removed from `process.env` before the database connection is initialized.
+- The operation checks whether a staff account already exists before requiring bootstrap credentials, so rerunning the utility after provisioning does not create a second administrator.
+- Temporary JavaScript string references are cleared on a best-effort basis. Assigning an empty string is not guaranteed secure memory erasure.
+- No real administrator provisioning is performed by CI. After a controlled provisioning run, remove the secret from the provisioning environment and follow the approved administrator password reset/rotation process.
+
+| Date | Change |
+|---|---|
+| 2026-12-21 | Documented bootstrap credential validation, secret non-reuse, reserved email-domain rejection, repeatable no-op behavior after first account creation, and best-effort reference clearing. |

@@ -582,3 +582,11 @@
 - أضيف `src/lib/upload-files-race.test.ts` باختبار حتمي يتحكم في كتابة بطيئة وكتابة فاشلة وكتابة ناجحة، ويثبت أن عملية الرفع لا ترفض قبل اكتمال الكتابة البطيئة.
 - اجتازت الفحوص: frozen dependency install، production dependency audit، TypeScript، جميع الاختبارات، production build، Documentation validation، Secret scanning.
 - نطاق الإصلاح هو سباق الكتابة المحلية فقط. لا يغطي S3 adapter، أو Local API، أو انقطاع العملية، أو فشل حذف الملفات؛ تبقى Issue #45 مفتوحة لهذه الفجوات وقياس الذاكرة/التزامن.
+
+
+## 65. تشديد تهيئة حساب المدير الأول — 2026-12-21
+
+- أضيفت `getBootstrapCredentialErrors` و`assertBootstrapCredentials` في `src/lib/runtime-env.ts`؛ يرفض التحقق البريد على نطاقات المثال/الاختبار المحجوزة، وكلمة المرور الأقصر من 32 حرفاً أو التي تبدأ بقيم placeholder، وإعادة استخدام PAYLOAD_SECRET أو CRON_SECRET أو POSTGRES_PASSWORD أو S3_SECRET_ACCESS_KEY أو كلمة مرور DATABASE_URL (بما فيها القيم المرمّزة URL-encoded).
+- ينسخ `scripts/bootstrap-admin.ts` متغيرات bootstrap والحقول اللازمة للمقارنة فقط، ثم يحذف BOOTSTRAP_ADMIN_EMAIL وBOOTSTRAP_ADMIN_PASSWORD من `process.env` قبل الاتصال. يتحقق أولاً من وجود موظف؛ إذا كان موجوداً ينهي التشغيل دون طلب بيانات bootstrap، ما يجعل إعادة التشغيل بعد التهيئة آمنة. إذا لم يوجد موظف، يتحقق من القيم، ويمسح نسخة البيئة المؤقتة، ويمسح خاصية كلمة المرور المنسوخة والمرجع المحلي في `finally`، ولا يطبع بيانات الاعتماد. تعيين السلسلة الفارغة لا يضمن محواً آمناً لبايتات الذاكرة في JavaScript.
+- أضيفت `src/lib/bootstrap-admin.ts` لعزل عملية الإنشاء، و`src/lib/bootstrap-admin.test.ts` لإثبات أن وجود موظف يسمح بإعادة التشغيل دون أسرار bootstrap، وأن الإنشاء الأول لا يحدث إلا مع بيانات صحيحة. اختبارات البيئة تغطي رفض بريد المثال وكلمة المرور placeholder وإعادة استخدام أسرار التطبيق وقاعدة البيانات، بما في ذلك كلمة مرور URL-encoded، وعدم كشف القيم في رسائل الخطأ.
+- لم تُنفذ أي عملية bootstrap فعلية ولم تُنشأ أو تُغير حسابات؛ هذا تعديل تحقق على السكربت فقط. يجب حذف السر من بيئة provisioning وتدوير كلمة مرور المدير وفق دورة الحساب المعتمدة بعد التهيئة.
