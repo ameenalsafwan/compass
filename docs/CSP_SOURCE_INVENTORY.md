@@ -59,23 +59,19 @@ There is currently no repository `proxy.ts` or `middleware.ts`; the existing bas
 
 Next.js documents experimental Subresource Integrity support for App Router builds beginning in 16.2.0. It may be evaluated as a separate option if preserving static output becomes important, but it is experimental and is not enabled here.
 
-**Decision:** do not introduce a nonce proxy, `unsafe-inline`, `unsafe-eval`, SRI, or a stricter `script-src`/ `style-src` until the Chromium smoke suite verifies both public routes and Payload admin. The fact that public routes are already dynamic reduces one nonce-related cost, but does not establish admin compatibility or a safe final policy.
+**Decision:** the Chromium smoke suite has verified the current baseline across Payload admin and public article routes. This does not validate a nonce-based or restrictive `script-src`/`style-src` candidate. Do not introduce a nonce proxy, `unsafe-inline`, `unsafe-eval`, SRI, or stricter directives until a separate candidate policy is tested against both surfaces and a report collector with approved retention/access controls is available. Public routes are already dynamic, which reduces one nonce-related cost but does not prove a final policy is safe.
 
 Reference: [Next.js App Router — Content Security Policy (v16.5.3 documentation, accessed 2026-12-21)](https://nextjs.org/docs/app/guides/content-security-policy).
 
 ## Next implementation step
 
-Use Playwright with Chromium for browser-level smoke coverage of:
-1. Admin login.
-2. Navigation to the Articles editor.
-3. Media upload and save through the admin UI.
-4. Public article rendering with its uploaded media.
+Keep the Playwright/Chromium browser smoke suite enabled on relevant pull requests and pushes to `main`. It exercises staff admin login, Articles editor navigation, Media upload with rights metadata, article approval/publication, and public article rendering with the uploaded image. It captures browser console errors, page errors, same-origin request failures, server errors, and `securitypolicyviolation` events while asserting the current baseline header. The suite is a regression guard for the existing policy, not evidence that a stricter `script-src` or `style-src` is safe.
 
-Capture browser console errors, failed requests, and `securitypolicyviolation` events while asserting the current baseline header. This validates the current application before a separate, reviewed report-only candidate is considered. The smoke suite does not itself prove that a stricter `script-src` is safe.
+Before any restrictive policy is proposed, select and approve a first-party report collector with authentication, request-size/rate limits, retention, and access controls; design a report-only candidate from observed browser evidence; and run the same browser suite against it. Keep the production CSP unchanged until those results are reviewed.
 
 ## Browser smoke implementation
 
-A Playwright 1.66.1 / Chromium suite is added in `playwright.config.ts` and `e2e/csp-browser-smoke.spec.ts`, with a dedicated PostgreSQL-backed workflow at `.github/workflows/browser-smoke.yml`. It exercises admin login, Articles editor navigation, Media upload with rights metadata, and public article rendering with the uploaded image. It asserts the current CSP header, records Google Fonts origins, checks the media origin, and captures `securitypolicyviolation`, same-origin request failures, server errors, and page errors. It also verifies the inline JSON-LD block is present. CI validation is pending for this change.
+A Playwright 1.66.1 / Chromium suite is added in `playwright.config.ts` and `e2e/csp-browser-smoke.spec.ts`, with a dedicated PostgreSQL-backed workflow at `.github/workflows/browser-smoke.yml`. It exercises admin login, Articles editor navigation, Media upload with rights metadata, and public article rendering with the uploaded image. It asserts the current CSP header, records Google Fonts origins, checks the media origin, and captures `securitypolicyviolation`, same-origin request failures, server errors, and page errors. It also verifies the inline JSON-LD block is present. Application CI, documentation validation, secret scanning, and the Chromium Browser smoke workflow all passed on head `e14a52b5c621cce94f96b3a712f54ebac72f6061`.
 
 This establishes compatibility evidence for the current baseline; it does not prove that a stricter `script-src` or `style-src` is safe.
 
