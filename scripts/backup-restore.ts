@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { createReadStream } from 'node:fs'
 import {
+  lstat,
   mkdir,
   mkdtemp,
   readFile,
@@ -133,8 +134,10 @@ async function archiveDirectory(sourceDirectory: string, archivePath: string): P
   let temporaryEmptyDirectory: string | undefined
 
   try {
-    const info = await stat(sourceDirectory)
-    if (!info.isDirectory()) throw new Error(`Backup source is not a directory: ${sourceDirectory}`)
+    const info = await lstat(sourceDirectory)
+    if (!info.isDirectory() || info.isSymbolicLink()) {
+      throw new Error(`Backup source is not a regular directory: ${sourceDirectory}`)
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     temporaryEmptyDirectory = await mkdtemp(path.join(tmpdir(), 'compass-empty-backup-source-'))
@@ -207,8 +210,8 @@ async function validateArchiveEntries(archivePath: string, allowed?: Set<string>
   }
 
   const verbose = await runCommand('tar', ['-tvzf', archivePath])
-  if (verbose.stdout.split('\n').some((line) => line && (line.startsWith('l') || line.startsWith('h')))) {
-    throw new Error('Backup archive contains a link entry, which is not permitted.')
+  if (verbose.stdout.split('\n').some((line) => line && !['-', 'd'].includes(line[0] ?? ''))) {
+    throw new Error('Backup archive contains a non-regular or link entry, which is not permitted.')
   }
 }
 
@@ -330,6 +333,8 @@ export async function restoreBackup(options: {
   const extractedBundle = path.join(temporaryDirectory, 'bundle')
   const outputRoot = path.resolve(options.restoreRoot)
 
+  let restoreRootCreated = false
+
   try {
     await decryptBackupFile(options.backupFile, bundleArchive, options.backupEncryptionKey)
     await validateArchiveEntries(
@@ -364,8 +369,10 @@ export async function restoreBackup(options: {
     await validateArchiveEntries(mediaArchive)
     await validateArchiveEntries(migrationsArchive)
 
+    await mkdir(path.dirname(outputRoot), { recursive: true })
     await ensureDirectoryDoesNotExist(outputRoot)
-    await mkdir(outputRoot, { recursive: true })
+    await mkdir(outputRoot)
+    restoreRootCreated = true
     await mkdir(path.join(outputRoot, 'media'))
     await mkdir(path.join(outputRoot, 'migrations'))
 
@@ -388,6 +395,11 @@ export async function restoreBackup(options: {
       ]),
     ])
 
+    await writeFile(path.join(outputRoot, 'manifest.json'), JSON.stringify(manifest, null, 2), {
+      flag: 'wx',
+      mode: 0o600,
+    })
+
     const connection = parsePgConnection(options.restoreDatabaseUrl)
     await runCommand('pg_restore', [
       ...connection.args,
@@ -398,14 +410,9 @@ export async function restoreBackup(options: {
       databaseDump,
     ], connection.env)
 
-    await writeFile(path.join(outputRoot, 'manifest.json'), JSON.stringify(manifest, null, 2), {
-      flag: 'wx',
-      mode: 0o600,
-    })
-
     return { manifest, restoreRoot: outputRoot }
   } catch (error) {
-    await rm(outputRoot, { recursive: true, force: true })
+    if (restoreRootCreated) await rm(outputRoot, { recursive: true, force: true })
     throw error
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true })
