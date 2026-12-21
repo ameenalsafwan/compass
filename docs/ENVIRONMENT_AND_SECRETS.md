@@ -49,7 +49,7 @@ Do not prefix secret variables with `NEXT_PUBLIC_`. Next.js public-prefixed vari
 - The Payload config reads `PAYLOAD_SECRET` and currently falls back to an empty string when absent. Production startup must not rely on that fallback.
 - The optional S3 plugin is enabled only when bucket, region, access key ID, and secret access key are all present. A custom endpoint is optional.
 - The job access check allows administrator/publisher roles or an exact `Authorization: Bearer <CRON_SECRET>` match. The secret must be protected and the endpoint must be reachable only through the intended operational path.
-- The bootstrap script refuses to create another initial administrator when any staff user already exists. It reads the initial email/password from environment variables and does not print their values.
+- The bootstrap script refuses to create another initial administrator when any staff user already exists. It validates that the email is not a reserved example address, the password is at least 32 characters and not a placeholder, and the password is not reused as the Payload, Cron, database, or S3 secret. It removes both bootstrap variables from `process.env` before connecting to Payload and clears its local password variable in `finally`; it does not print credential values.
 - The bootstrap script is a provisioning utility, not a recurring account-management mechanism. Its execution environment and credentials still require operational controls.
 
 ## 4. Required lifecycle
