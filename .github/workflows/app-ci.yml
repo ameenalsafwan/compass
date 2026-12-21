@@ -57,6 +57,11 @@ jobs:
           BOOTSTRAP_ADMIN_EMAIL: migration-upgrade-admin@compass.com
         run: BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 32)" pnpm db:migration-upgrade:verify
 
+      - name: Verify durable storage-cleanup worker execution
+        env:
+          NODE_ENV: production
+        run: pnpm jobs:storage-cleanup:verify
+
       - name: Audit production dependencies
         run: |
           pnpm audit --prod --json --audit-level moderate > audit-report.json || test "$?" -eq 1
