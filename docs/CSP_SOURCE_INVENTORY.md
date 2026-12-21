@@ -44,6 +44,25 @@ This is a **partial baseline, not a strict CSP**. It does not define `default-sr
 
 There is no approved CSP report collector, retention policy, or alert destination. Do not emit `Content-Security-Policy-Report-Only`, `report-uri`, or `report-to` until a real collection path and privacy/retention rules exist. Browser-side `securitypolicyviolation` events in tests can provide compatibility evidence without introducing a production report sink.
 
+## Next.js nonce compatibility and rendering impact
+
+The installed framework is Next.js 16.5.0. Its official App Router CSP guide documents per-request nonces through `proxy.ts`:
+
+- Generate a fresh, unpredictable nonce for each request.
+- Put the matching `Content-Security-Policy` value on both the forwarded request headers and the response headers. Next.js extracts the nonce from the request CSP and attaches it to framework scripts, page bundles, Next-generated inline scripts/styles, and `next/script` components.
+- A nonce requires dynamic rendering because it is generated at request time. Static optimization and ISR are disabled for nonce-protected pages; Partial Prerendering is incompatible, and CDN caching is not available by default without additional design.
+- The official guide allows `unsafe-eval` only in development for React debugging; it is not required by React/Next in production by default.
+
+**Repository route inventory:** the Arabic and English home pages, article pages, category pages, and search pages all explicitly export `dynamic = 'force-dynamic'`. A nonce would therefore not newly disable static optimization for those public routes. The Payload admin page delegates to Payload's `RootPage` and has no explicit dynamic export in this repository; its effective rendering behavior must be verified in a browser/runtime test rather than assumed.
+
+There is currently no repository `proxy.ts` or `middleware.ts`; the existing baseline is emitted through static headers in `next.config.ts`. A future nonce implementation would therefore be an architectural change, not a one-line CSP directive. The admin UI must be checked for inline style attributes and any other runtime behavior that a nonce does not automatically authorize.
+
+Next.js documents experimental Subresource Integrity support for App Router builds beginning in 16.2.0. It may be evaluated as a separate option if preserving static output becomes important, but it is experimental and is not enabled here.
+
+**Decision:** do not introduce a nonce proxy, `unsafe-inline`, `unsafe-eval`, SRI, or a stricter `script-src`/ `style-src` until the Chromium smoke suite verifies both public routes and Payload admin. The fact that public routes are already dynamic reduces one nonce-related cost, but does not establish admin compatibility or a safe final policy.
+
+Reference: [Next.js App Router — Content Security Policy (v16.5.3 documentation, accessed 2026-12-21)](https://nextjs.org/docs/app/guides/content-security-policy).
+
 ## Next implementation step
 
 Use Playwright with Chromium for browser-level smoke coverage of:
@@ -63,6 +82,7 @@ Capture browser console errors, failed requests, and `securitypolicyviolation` e
 - `src/app/(frontend)/layout.tsx`
 - `src/app/(english)/en/layout.tsx`
 - `src/app/(payload)/layout.tsx`
+- `src/app/(payload)/admin/[[...segments]]/page.tsx`
 - `src/lib/image-srcset.ts`
 - `src/payload.config.ts`
 - `src/app/(frontend)/articles/[slug]/page.tsx`
