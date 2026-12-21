@@ -51,6 +51,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Generate initial Payload migration candidate
+        if: github.head_ref == 'ops/generate-initial-payload-migration'
+        env:
+          NODE_ENV: production
+        run: |
+          pnpm payload migrate:create initial --force-accept-warning
+          echo "----- GENERATED MIGRATION FILES -----"
+          find src/migrations -maxdepth 1 -type f -print -exec cat {} \;
+
       - name: Audit production dependencies
         run: |
           pnpm audit --prod --json --audit-level moderate > audit-report.json || test "$?" -eq 1
