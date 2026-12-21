@@ -663,3 +663,10 @@
 - اختبار الترقية يطبق الترحيل الأول، وينشئ مسؤولاً حقيقياً، ثم يطبق الترحيل الثاني ويتحقق من بقاء سجل المسؤول نفسه؛ كما يطبع حالة الترحيلات. Browser smoke يطبق كل الترحيلات ويختبر bootstrap الإنتاجي.
 - أضيفت وثيقة `docs/POSTGRES_MIGRATIONS.md` لترتيب النشر والنسخ الاحتياطي وحدود rollback؛ لا تستخدم `migrate:down` كآلية تراجع إنتاجية لأن down للخط الأولي يحذف مخطط Payload.
 - أُغلقت Issue #94 بعد دمج PR #103 في `main` واجتياز Application CI (بما فيه اختبار الترقية مع حفظ البيانات)، Browser smoke، Backup restore drill، Documentation validation، وSecret scanning على commit `950c1c2e`.
+
+## 74. عامل طابور تنظيف الوسائط — 2026-12-21
+
+- أضيفت أوامر تشغيل عامة دون اختيار منصة: `pnpm jobs:storage-cleanup` يشغّل Payload Jobs كل خمس دقائق على طابور `storage-cleanup` بحد 25 مهمة للدورة، و`pnpm jobs:storage-cleanup:once` لمعالجة دفعة واحدة.
+- في بيئات serverless يمكن للمجدول الخارجي استدعاء `GET /api/payload-jobs/run?queue=storage-cleanup&limit=25` مع `Authorization: Bearer $CRON_SECRET`. صلاحية `jobs.access.run` تتحقق من bearer secret أو دور إداري/ناشر.
+- أضيف `scripts/verify-storage-cleanup-worker.ts` واختبار Application CI ينشئ ملفاً مؤقتاً، يضع مهمة `cleanupLocalMediaFile` في الطابور، يشغّل Payload runner، ويتحقق من حذف الملف.
+- لم يُفعّل `jobs.autoRun` داخل Next ولم يُضف مجدولاً مستضافاً تلقائياً؛ يظل اختيار عامل مخصص أو endpoint خارجي قراراً تابعاً لبيئة النشر. لا توجد بعد مراقبة خارجية أو تنبيهات للمهام المتأخرة/الفاشلة، ولا اختبار S3 فعلي دون اعتماد المزود.
