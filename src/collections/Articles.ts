@@ -195,6 +195,11 @@ export const Articles: CollectionConfig = {
       ],
     },
   ],
+  indexes: [
+    {
+      fields: ['_status', 'publishedAt'],
+    },
+  ],
   hooks: {
     beforeChange: [
       async ({ data, originalDoc, req }) => {
