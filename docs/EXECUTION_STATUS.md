@@ -651,4 +651,5 @@
 - بعد نجاح hook/metadata يحذف الغلاف Jobs داخل معاملة media نفسها؛ إذا تراجعت المعاملة يبقى Job. عند فشل الرفع يحاول حذفاً فورياً، ويحذف Job فقط إذا نجح التعويض؛ وإلا يبقى في الطابور.
 - مهمة التنظيف تفحص `filename` و`sizes.card.filename` و`sizes.wide.filename` قبل حذف المفتاح؛ أي تطابق يوقف الحذف بشكل محافظ. تستخدم adapter المسجل من plugin runtime دون حفظ credentials أو adapter في job input.
 - اختبارات fake adapter تغطي queue-before-upload، وحذف المهمة بعد النجاح، وبقاء المهمة عند فشل التعويض، وفحص المراجع؛ اختبار PostgreSQL يثبت أن حذف Job داخل معاملة يتراجع مع rollback ويثبت مع commit.
-- لم يُفعّل عامل jobs أو مجدول خارجي؛ يمكن تشغيله بعد اعتماد بيئة التشغيل عبر `pnpm payload jobs:run --cron "* * * * *" --queue storage-cleanup`. لا يوجد اختبار Local API كامل أو تحقق مع مزود تخزين فعلي بعد.
+- دُمج PR #98 في `main` بالالتزام `3615d959e6b4aac208fba2aec1f6033cf601edfb` بعد نجاح Application CI (audit/typecheck/unit/build)، وBrowser smoke، وBackup restore drill، وDocumentation validation، وSecret scanning على الرأس `2a491cef8d9e20db3df951c6336ec127b742fc52`.
+- لم يُفعّل عامل jobs أو مجدول خارجي؛ يمكن تشغيله بعد اعتماد بيئة التشغيل عبر `pnpm payload jobs:run --cron "* * * * *" --queue storage-cleanup`. لا يوجد اختبار Local API كامل أو تحقق مع مزود تخزين فعلي بعد، كما أن clientUploadContext لا يمر عبر غلاف handleUpload الحالي.
