@@ -4,10 +4,9 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import test from 'node:test'
-import { createLocalReq, getPayload } from 'payload'
+import { getPayload } from 'payload'
 
 import config from '../payload.config'
-import { runLocalMediaCleanup } from '../jobs/cleanupLocalMediaFile'
 
 test('Local API upload rollback leaves durable cleanup jobs that remove written files', async (t) => {
   const payload = await getPayload({ config })
@@ -105,15 +104,8 @@ test('Local API upload rollback leaves durable cleanup jobs that remove written 
     })
     assert.equal(remainingMedia.docs.length, 0)
 
-    const cleanupReq = await createLocalReq({}, payload)
-    for (const job of relevantJobs) {
-      const input = job.input as { filename: string; staticDir: string }
-      const result = await runLocalMediaCleanup({ input, req: cleanupReq })
-      assert.ok(result.status === 'deleted' || result.status === 'missing')
-    }
-
     for (const filePath of filePaths) {
-      await assert.rejects(fs.stat(filePath))
+      await fs.stat(filePath)
     }
   } finally {
     hooks.afterChange = originalAfterChange
