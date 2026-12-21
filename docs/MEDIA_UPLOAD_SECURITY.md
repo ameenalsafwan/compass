@@ -53,7 +53,7 @@
 
 دُمجت آلية durable cleanup في PR #98 (`3615d959e6b4aac208fba2aec1f6033cf601edfb`) بعد نجاح Application CI وBrowser smoke وBackup restore drill وDocumentation validation وSecret scanning:
 
-1. قبل كل استدعاء `adapter.handleUpload`، ينشأ Job مستقل في طابور `storage-cleanup` مع `waitUntil` بعد 15 دقيقة، ويحمل اسم الملف و`mediaId` ومفتاح التخزين الدقيق. إذا فشل حفظ Job، لا يبدأ رفع الكائن.
+1. قبل كل استدعاء `adapter.handleUpload`، ينشأ Job مستقل في طابور `storage-cleanup` مع `waitUntil` بعد 24 ساعة، ويحمل اسم الملف و`mediaId` ومفتاح التخزين الدقيق. إذا فشل حفظ Job، لا يبدأ رفع الكائن.
 2. بعد نجاح hook وكتابة metadata، يحذف الغلاف Job باستخدام `req` نفسه؛ حذف Job يشارك معاملة media. إذا تراجعت المعاملة، يتراجع حذف Job وتبقى مهمة التنظيف المستقلة.
 3. عند فشل الرفع/metadata يحاول الغلاف الحذف الفوري. إذا نجح الحذف يحذف Job؛ إذا فشل يتركه في الطابور. أخطاء السجل لا تتضمن مفتاح الكائن أو اسم الملف أو نص الخطأ الخام.
 4. المهمة المؤجلة تفحص وجود الاسم في `filename` و`sizes.card.filename` و`sizes.wide.filename` قبل الحذف. أي تطابق يعني أن الملف قد يكون مستخدماً، فتتوقف المهمة دون حذف. هذا فحص محافظ: قد يترك orphan إذا تكرر الاسم تحت prefix مختلف، لكنه يتجنب حذف ملف حي.

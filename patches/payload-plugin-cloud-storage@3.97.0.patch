@@ -4,7 +4,7 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 @@ -12,1 +12,1 @@
 -export const getAfterChangeHook = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
 +const getAfterChangeHookUnsafe = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
-@@ -157,1 +157,166 @@
+@@ -157,1 +157,184 @@
 -//# sourceMappingURL=afterChange.js.map
 +export const getAfterChangeHook = (options)=>async (args)=>{
 +    const { adapter, collection, collectionPrefix, useCompositePrefixes } = options;
@@ -62,7 +62,7 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +                        storageFilePath
 +                    },
 +                    queue: 'storage-cleanup',
-+                    waitUntil: new Date(Date.now() + 15 * 60 * 1000),
++                    waitUntil: new Date(Date.now() + 24 * 60 * 60 * 1000),
 +                    overrideAccess: true
 +                });
 +                state.files.push({
@@ -85,6 +85,24 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +        }
 +    };
 +    wrappedAdapter.handleDelete = async (deleteArgs) => {
++        if (adapter.name === 's3' && !collection.versions) {
++            const cleanupDoc = deleteArgs.doc;
++            if (cleanupDoc.id === undefined || cleanupDoc.id === null) {
++                throw new Error('Cannot schedule cloud-storage orphan cleanup without a document ID.');
++            }
++            await originalPayload.jobs.queue({
++                task: 'cleanupCloudStorageObject',
++                input: {
++                    filename: deleteArgs.filename,
++                    mediaId: String(cleanupDoc.id),
++                    storageFilePath: deleteArgs.storageFilePath
++                },
++                queue: 'storage-cleanup',
++                waitUntil: new Date(Date.now() + 24 * 60 * 60 * 1000),
++                overrideAccess: true
++            });
++            return;
++        }
 +        state.safeToDelete = false;
 +        return adapter.handleDelete(deleteArgs);
 +    };

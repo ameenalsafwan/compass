@@ -269,16 +269,53 @@ test('persists cleanup jobs before upload and removes them in the media transact
       return job.task === 'cleanupCloudStorageObject' &&
         job.queue === 'storage-cleanup' &&
         job.waitUntil instanceof Date &&
-        job.waitUntil.getTime() > Date.now()
+        job.waitUntil.getTime() > Date.now() + 23 * 60 * 60 * 1000
     }),
     true,
   )
 })
 
-test('does not delete new objects when deleting previous objects fails during an update', async () => {
+test('defers deletion of replaced S3 objects until the durable cleanup job checks committed media references', async () => {
+  const deleteCalls: DeleteCall[] = []
+  const { req, queuedJobs, deletedJobs } = makeRequest()
+  const adapter = {
+    name: 's3',
+    handleUpload: async ({ file }: { file: { filename: string } }) => ({
+      objectId: file.filename,
+    }),
+    handleDelete: async ({ filename, storageFilePath }: DeleteCall) => {
+      deleteCalls.push({ filename, storageFilePath })
+    },
+  }
+  const previousDoc = {
+    ...makeDoc('old.png'),
+    sizes: {},
+  }
+
+  await makeHook(adapter, req, 'update', previousDoc)
+
+  assert.deepEqual(deleteCalls, [])
+  assert.equal(queuedJobs.length, 4)
+  assert.equal(deletedJobs.length, 3)
+  const oldObjectJob = queuedJobs.map((args) => args as {
+    task: string
+    input: { filename: string; mediaId: string; storageFilePath: string }
+    queue: string
+    waitUntil: Date
+  }).find((job) => job.input.filename === 'old.png')
+  assert.ok(oldObjectJob)
+  assert.equal(oldObjectJob.task, 'cleanupCloudStorageObject')
+  assert.equal(oldObjectJob.input.mediaId, 'media-record-1')
+  assert.equal(oldObjectJob.input.storageFilePath, 'media/old.png')
+  assert.equal(oldObjectJob.queue, 'storage-cleanup')
+  assert.ok(oldObjectJob.waitUntil.getTime() > Date.now() + 23 * 60 * 60 * 1000)
+})
+
+test('preserves fail-closed cleanup behavior for non-S3 adapters when deleting a previous object fails', async () => {
   const deleteCalls: DeleteCall[] = []
   const { req } = makeRequest()
   const adapter = {
+    name: 'gcs',
     handleUpload: async ({ file }: { file: { filename: string } }) => ({
       objectId: file.filename,
     }),
