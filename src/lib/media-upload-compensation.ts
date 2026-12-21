@@ -61,7 +61,6 @@ export const captureMediaUploadForCompensation = async ({
   const upload = collection.upload
   if (
     !req.file ||
-    !req.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data') ||
     !upload ||
     typeof upload !== 'object' ||
     upload.disableLocalStorage ||
