@@ -83,9 +83,10 @@ test('Local API upload rollback leaves durable cleanup jobs that remove written 
         new Date(job.createdAt).getTime() >= testStartedAt - 5_000
     })
 
-    assert.ok(
-      relevantJobs.length >= 1,
-      `Local API rollback should leave cleanup jobs persisted: ${JSON.stringify(relevantJobs.map((job) => job.input))}`,
+    assert.equal(
+      relevantJobs.length,
+      3,
+      `Local API rollback should leave original and resized cleanup jobs persisted: ${JSON.stringify(relevantJobs.map((job) => job.input))}`,
     )
     for (const job of relevantJobs) {
       const input = job.input as { filename: string; staticDir: string }
