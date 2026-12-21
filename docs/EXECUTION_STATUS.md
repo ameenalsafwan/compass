@@ -608,3 +608,12 @@
 - موانع الاعتماد: API hook يضاف إلى collections فقط ولا يغطي globals؛ يعتمد على `req.user.totp.enabled` في JWT ولا يقرأ الحالة الحالية من DB؛ الجلسات القديمة التي لا تحمل claim قد تتجاوز MFA، والتحقق يدوّر الجلسة الحالية فقط؛ `forceSetup` يخص redirect/واجهة الإدارة ولا يمنع API للمستخدم غير المسجل؛ لا `totpAccess` في exports المنشورة ولا تغطية تلقائية لنقاط custom endpoints؛ `overrideAccess:true` وAPI keys خارج الحماية؛ حقل `enabled` لا يملك field-level update deny.
 - رُصدت أيضاً خيارات typed غير مطبقة (`encryptionKey`, `backupCodeCount`, `pendingCookieMaxAge`, `loadingComponent`)، وissuer افتراضي `Casino CMS`، ومتطلب `x-pathname` للـguard، ومهمة تنظيف rate-limit غير مسجلة من plugin entry.
 - القرار: لا اعتماد لـ0.5.1 رغم قوة التشفير والذرية؛ يلزم إصدار منشور يعالج تغطية API والجلسات والحقول، ثم اختبارات COMPASS على Payload 3.97.x/PostgreSQL. لا إضافة اعتماد أو schema أو أسرار في هذا العمل. Issue #24 تبقى مفتوحة.
+
+
+## 68. جرد مصادر CSP قبل تشديد السياسة — 2026-12-21
+
+- وثّق `docs/CSP_SOURCE_INVENTORY.md` السياسة الحالية ومصادر الموارد. وجدت `fonts.googleapis.com` عبر CSS import و`fonts.gstatic.com` لملفات الخط، وصور Payload عبر `image.url`/`createImageSrcSet`؛ وقد يتغير أصل الصور عند تفعيل S3 adapter.
+- لم يظهر في مصدر التطبيق external auth أو analytics/telemetry SDK أو iframe/embed أو third-party script loader. روابط مصادر المقالات هي anchors وليست طلبات موارد تلقائية.
+- السياسة الحالية لا تحتوي `default-src` أو `script-src` أو `style-src` أو `img-src` أو `font-src` أو `connect-src`؛ هي baseline جزئي وليست CSP صارمة.
+- لم تُضف report-only أو report-uri/report-to لعدم وجود collector/retention destination معتمد. لم تتغير رؤوس الاستجابة.
+- الخطوة التالية: Playwright/Chromium browser smoke tests لـadmin login/editor navigation/media upload/public article مع التقاط console/network/CSP violation events، قبل أي سياسة أشد.
