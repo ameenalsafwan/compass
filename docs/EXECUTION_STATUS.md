@@ -599,3 +599,12 @@
 - أضيف `src/lib/cloud-storage-upload-compensation.test.ts` باختبارات fake adapter: كتابة بطيئة مع فشل شقيق، وفشل حفظ metadata، وتعارض مفتاح مع السجل السابق، وفشل حذف كائن سابق. فشل cleanup لا يحجب الخطأ الأصلي.
 - اجتازت Application CI: frozen install وتطبيق الرقعة، production dependency audit، TypeScript، جميع الاختبارات، production build؛ واجتازت Documentation validation وSecret scanning.
 - لم تستخدم أي بيانات اعتماد أو bucket أو endpoint حقيقي. لا توجد إعادة محاولة دائمة عند فشل حذف كائن جديد، ولا استرداد بعد انقطاع العملية؛ كما أن الكتابة فوق مفتاح سابق مطابق لا تزال بحاجة إلى قرار/اختبار، واختبار مزود فعلي مؤجل حتى اعتماد بيئة التخزين. Issue #45 تبقى مفتوحة لهذه البنود وLocal API وقياس الموارد.
+
+
+## 67. تدقيق المصدر المنشور لمرشح MFA — 2026-12-21
+
+- فُحصت ملفات `dist/` المثبتة للإصدار `@purposeinplay/payload-totp@0.5.1` مباشرة، بما فيها plugin entry وAPI enforcement وحقول TOTP وexports والتشفير وbackup codes وDrizzle وrate-limit.
+- نقاط القوة: AES-256-GCM بمفتاح `TOTP_ENCRYPTION_KEY` منفصل، nonce/tag صحيحان، backup codes عشوائية ومجزأة بـbcrypt، واستهلاك backup-code وتحديث replay counter ذريان على مسار PostgreSQL/Drizzle. hook استعادة حقول `saveToJWT:false` بعد توقيع JWT موجود.
+- موانع الاعتماد: API hook يضاف إلى collections فقط ولا يغطي globals؛ يعتمد على `req.user.totp.enabled` في JWT ولا يقرأ الحالة الحالية من DB؛ الجلسات القديمة التي لا تحمل claim قد تتجاوز MFA، والتحقق يدوّر الجلسة الحالية فقط؛ `forceSetup` يخص redirect/واجهة الإدارة ولا يمنع API للمستخدم غير المسجل؛ لا `totpAccess` في exports المنشورة ولا تغطية تلقائية لنقاط custom endpoints؛ `overrideAccess:true` وAPI keys خارج الحماية؛ حقل `enabled` لا يملك field-level update deny.
+- رُصدت أيضاً خيارات typed غير مطبقة (`encryptionKey`, `backupCodeCount`, `pendingCookieMaxAge`, `loadingComponent`)، وissuer افتراضي `Casino CMS`، ومتطلب `x-pathname` للـguard، ومهمة تنظيف rate-limit غير مسجلة من plugin entry.
+- القرار: لا اعتماد لـ0.5.1 رغم قوة التشفير والذرية؛ يلزم إصدار منشور يعالج تغطية API والجلسات والحقول، ثم اختبارات COMPASS على Payload 3.97.x/PostgreSQL. لا إضافة اعتماد أو schema أو أسرار في هذا العمل. Issue #24 تبقى مفتوحة.
