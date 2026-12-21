@@ -560,7 +560,7 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     })
     assert.equal(
       invalidImageUpload.status,
-      500,
+      400,
       `Expected malformed image processing to fail: ${await invalidImageUpload.clone().text()}`,
     )
     const invalidImageRecord = await payload.find({
