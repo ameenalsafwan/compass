@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { createInterface } from 'node:readline'
 
 import { decryptBackupFile, encryptBackupFile } from '../src/lib/backup-envelope.js'
 
@@ -116,6 +117,44 @@ export function runCommand(
   })
 }
 
+async function inspectCommandLines(
+  command: string,
+  args: string[],
+  inspect: (line: string) => void,
+): Promise<number> {
+  const child = spawn(command, args, { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] })
+  const stderr: Buffer[] = []
+  let lineCount = 0
+  let inspectionError: unknown
+
+  child.stderr.on('data', (chunk: Buffer) => {
+    if (Buffer.concat(stderr).length < 4096) stderr.push(chunk)
+  })
+
+  const closePromise = new Promise<number | null>((resolve, reject) => {
+    child.on('error', (error) => reject(new Error(`Unable to start ${command}: ${error.message}`)))
+    child.on('close', resolve)
+  })
+
+  for await (const line of createInterface({ input: child.stdout })) {
+    if (inspectionError) continue
+    lineCount += 1
+    try {
+      inspect(line)
+    } catch (error) {
+      inspectionError = error
+      child.kill()
+    }
+  }
+
+  const code = await closePromise
+  if (inspectionError) throw inspectionError
+  if (code !== 0) {
+    throw new Error(`${command} exited with code ${code}: ${Buffer.concat(stderr).toString('utf8').slice(-3000)}`)
+  }
+  return lineCount
+}
+
 async function digestFile(filePath: string): Promise<FileDigest> {
   const hash = createHash('sha256')
   let bytes = 0
@@ -215,14 +254,10 @@ async function ensureDirectoryDoesNotExist(directory: string): Promise<void> {
 }
 
 async function validateArchiveEntries(archivePath: string, allowed?: Set<string>): Promise<void> {
-  const listing = await runCommand('tar', ['-tzf', archivePath])
-  const entries = listing.stdout.split('\n').map((entry) => entry.trim()).filter(Boolean)
-
-  if (entries.length === 0) throw new Error('Backup archive is empty.')
-
-  for (const entry of entries) {
-    const normalized = path.posix.normalize(entry)
+  const entries = await inspectCommandLines('tar', ['-tzf', archivePath], (entry) => {
+    const normalized = path.posix.normalize(entry.trim())
     if (
+      !entry ||
       path.posix.isAbsolute(entry) ||
       normalized === '..' ||
       normalized.startsWith('../') ||
@@ -231,12 +266,15 @@ async function validateArchiveEntries(archivePath: string, allowed?: Set<string>
     ) {
       throw new Error(`Backup archive contains an unexpected path: ${entry}`)
     }
-  }
+  })
 
-  const verbose = await runCommand('tar', ['-tvzf', archivePath])
-  if (verbose.stdout.split('\n').some((line) => line && !['-', 'd'].includes(line[0] ?? ''))) {
-    throw new Error('Backup archive contains a non-regular or link entry, which is not permitted.')
-  }
+  if (entries === 0) throw new Error('Backup archive is empty.')
+
+  await inspectCommandLines('tar', ['-tvzf', archivePath], (line) => {
+    if (line && !['-', 'd'].includes(line[0] ?? '')) {
+      throw new Error('Backup archive contains a non-regular or link entry, which is not permitted.')
+    }
+  })
 }
 
 async function verifyDigest(filePath: string, expected: FileDigest): Promise<void> {
