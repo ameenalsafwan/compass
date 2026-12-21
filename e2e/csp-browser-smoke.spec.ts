@@ -42,12 +42,14 @@ const browserAPI = async (
   path: string,
   data?: unknown,
 ): Promise<APIResult> => {
+  const requestBody = data === undefined ? undefined : JSON.stringify(data)
   const response = await page.context().request.fetch(new URL(path, baseURL).toString(), {
     method,
-    data,
+    data: requestBody,
     headers: {
       Origin: baseOrigin,
       Referer: `${baseURL}/admin`,
+      ...(requestBody === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
   })
   const text = await response.text()
