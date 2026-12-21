@@ -601,7 +601,7 @@
 - أضيفت رقعة pnpm دقيقة لـ`@payloadcms/plugin-cloud-storage@3.97.0` في `patches/payload-plugin-cloud-storage@3.97.0.patch`. أعيد تصدير `getAfterChangeHook` بغلاف حول التنفيذ الأصلي؛ يلتقط أخطاء `GeneratedAdapter.handleUpload` ويعيد علامة فشل داخلية حتى تنتظر `Promise.all` جميع عمليات الرفع الشقيقة، ثم يمنع تحديث metadata ويعيد الخطأ الأصلي.
 - عند فشل رفع أو تحديث metadata، يحذف الغلاف مفاتيح الكائنات الجديدة التي بدأت محاولات رفعها عبر `adapter.handleDelete`. يدمج metadata الناجحة بترتيب الملفات، ويتجنب حذف المفاتيح التي ما زال `previousDoc` يشير إليها. إذا بدأ حذف الكائنات السابقة وفشل، يتجنب حذف الكائنات الجديدة حتى لا يزيد rollback سوءاً بعد حذف جزئي للقديم.
 - أضيف `src/lib/cloud-storage-upload-compensation.test.ts` باختبارات fake adapter: كتابة بطيئة مع فشل شقيق، وفشل حفظ metadata، وتعارض مفتاح مع السجل السابق، وفشل حذف كائن سابق. فشل cleanup لا يحجب الخطأ الأصلي.
-- اجتازت Application CI: frozen install وتطبيق الرقعة، production dependency audit، TypeScript، جميع الاختبارات، production build؛ واجتازت Documentation validation وSecret scanning.
+- اجتازت النسخة السابقة من تعويض cloud adapter فحوص frozen install وتطبيق الرقعة، production dependency audit، TypeScript، الاختبارات، production build، الوثائق والأسرار. بعد إصلاح عزل Payload proxy وحماية التصادم وإعادة التأسيس على main، يجب أن تجتاز النسخة الحالية PR #74 جميع الفحوص مجدداً على رأسها النهائي قبل الدمج.
 - لم تستخدم أي بيانات اعتماد أو bucket أو endpoint حقيقي. لا توجد إعادة محاولة دائمة عند فشل حذف كائن جديد، ولا استرداد بعد انقطاع العملية؛ تُرفض الكتابة فوق مفتاح سابق مطابق قبل استدعاء adapter.handleUpload باختبار يثبت عدم تنفيذ الرفع أو الحذف. اختبار مزود فعلي مؤجل حتى اعتماد بيئة التخزين. Issue #45 تبقى مفتوحة لهذه البنود وLocal API وقياس الموارد.
 
 
