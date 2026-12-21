@@ -209,6 +209,51 @@ test('leaves a retryable job when immediate local deletion fails', async () => {
   await fs.rm(directory, { recursive: true, force: true })
 })
 
+test('local cleanup job refuses to delete when the storage configuration has changed', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'compass-local-cleanup-config-'))
+  const filename = 'orphan.png'
+  const filePath = path.join(directory, filename)
+  await fs.writeFile(filePath, 'synthetic-media')
+  const req = {
+    payload: {
+      collections: {
+        media: { config: { upload: { adapter: 's3', staticDir: directory } } },
+      },
+      find: async () => ({ docs: [] }),
+    },
+  } as unknown as PayloadRequest
+
+  const result = await runLocalMediaCleanup({
+    input: { filename, staticDir: directory },
+    req,
+  })
+
+  assert.deepEqual(result, { status: 'storage-config-changed' })
+  assert.equal((await fs.readFile(filePath, 'utf8')), 'synthetic-media')
+  await fs.rm(directory, { recursive: true, force: true })
+})
+
+test('local cleanup job rejects path traversal filenames', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'compass-local-cleanup-path-'))
+  const req = {
+    payload: {
+      collections: {
+        media: { config: { upload: { staticDir: directory } } },
+      },
+      find: async () => ({ docs: [] }),
+    },
+  } as unknown as PayloadRequest
+
+  await assert.rejects(
+    runLocalMediaCleanup({
+      input: { filename: '../outside.png', staticDir: directory },
+      req,
+    }),
+    /Unsafe media filename/,
+  )
+  await fs.rm(directory, { recursive: true, force: true })
+})
+
 test('local cleanup job skips referenced files and deletes only unreferenced safe paths', async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'compass-local-cleanup-job-'))
   const filename = 'orphan.png'
