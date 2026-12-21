@@ -89,8 +89,7 @@ jobs:
       - name: Bootstrap isolated E2E administrator
         env:
           BOOTSTRAP_ADMIN_EMAIL: e2e-admin@compass.dev
-          BOOTSTRAP_ADMIN_PASSWORD: ${{ env.E2E_ADMIN_PASSWORD }}
-        run: pnpm bootstrap:admin
+        run: BOOTSTRAP_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" pnpm bootstrap:admin
 
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
