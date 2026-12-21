@@ -4,7 +4,7 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 @@ -12,1 +12,1 @@
 -export const getAfterChangeHook = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
 +const getAfterChangeHookUnsafe = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
-@@ -157,1 +157,120 @@
+@@ -157,1 +157,167 @@
 -//# sourceMappingURL=afterChange.js.map
 +export const getAfterChangeHook = (options)=>async (args)=>{
 +    const { adapter, collection, collectionPrefix, useCompositePrefixes } = options;
@@ -48,10 +48,33 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +            state.errors.push(new Error('Cloud storage upload would overwrite an object still referenced by the previous document.'));
 +            return { __compassUploadFailure: true };
 +        }
-+        if (!state.files.some((item)=>item.storageFilePath === storageFilePath)) {
-+            state.files.push({ filename: file.filename, storageFilePath });
-+        }
 +        try {
++            const alreadyTracked = state.files.some((item)=>item.storageFilePath === storageFilePath);
++            if (!alreadyTracked) {
++                if (adapter.name === 's3' && !collection.versions) {
++                    if (doc.id === undefined || doc.id === null) {
++                        throw new Error('Cannot schedule cloud-storage orphan cleanup without a document ID.');
++                    }
++                    await req.payload.jobs.queue({
++                        task: 'cloud-storage-cleanup-' + collection.slug,
++                        input: {
++                            docID: doc.id,
++                            docSnapshot: {
++                                id: doc.id,
++                                filename: doc.filename,
++                                prefix: doc.prefix,
++                                _objectKey: doc._objectKey,
++                                sizes: doc.sizes
++                            },
++                            filename: file.filename,
++                            storageFilePath
++                        },
++                        waitUntil: new Date(Date.now() + 24 * 60 * 60 * 1000),
++                        overrideAccess: true
++                    });
++                }
++                state.files.push({ filename: file.filename, storageFilePath });
++            }
 +            const result = await adapter.handleUpload(uploadArgs);
 +            if (result && typeof result === 'object') {
 +                const metadata = { ...result };
@@ -66,6 +89,30 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +        }
 +    };
 +    wrappedAdapter.handleDelete = async (deleteArgs) => {
++        if (adapter.name === 's3' && !collection.versions) {
++            const cleanupDoc = deleteArgs.doc;
++            if (cleanupDoc.id === undefined || cleanupDoc.id === null) {
++                throw new Error('Cannot schedule cloud-storage orphan cleanup without a document ID.');
++            }
++            await req.payload.jobs.queue({
++                task: 'cloud-storage-cleanup-' + collection.slug,
++                input: {
++                    docID: cleanupDoc.id,
++                    docSnapshot: {
++                        id: cleanupDoc.id,
++                        filename: cleanupDoc.filename,
++                        prefix: cleanupDoc.prefix,
++                        _objectKey: cleanupDoc._objectKey,
++                        sizes: cleanupDoc.sizes
++                    },
++                    filename: deleteArgs.filename,
++                    storageFilePath: deleteArgs.storageFilePath
++                },
++                waitUntil: new Date(Date.now() + 24 * 60 * 60 * 1000),
++                overrideAccess: true
++            });
++            return;
++        }
 +        state.safeToDelete = false;
 +        return adapter.handleDelete(deleteArgs);
 +    };
@@ -126,3 +173,113 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +    }
 +};
 +//# sourceMappingURL=afterChange.js.map
+
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1,1 +1,104 @@
+-export { cloudStoragePlugin } from './plugin.js'
++import { cloudStoragePlugin as baseCloudStoragePlugin } from './plugin.js'
++import { buildPrefixWithObjectKey } from './utilities/buildPrefixWithObjectKey.js'
++import { buildStoragePathData } from './utilities/buildStoragePathData.js'
++
++const createCleanupTask = ({ adapter, collection, collectionPrefix, useCompositePrefixes }) => ({
++    slug: 'cloud-storage-cleanup-' + collection.slug,
++    retries: { attempts: 5, backoff: { type: 'exponential', delay: 60000 } },
++    inputSchema: [
++        { name: 'docID', type: 'json', required: true },
++        { name: 'docSnapshot', type: 'json', required: true },
++        { name: 'filename', type: 'text', required: true },
++        { name: 'storageFilePath', type: 'text', required: true }
++    ],
++    outputSchema: [{ name: 'deleted', type: 'checkbox', required: true }],
++    handler: async ({ input, req }) => {
++        const result = await req.payload.find({
++            collection: collection.slug,
++            where: { id: { equals: input.docID } },
++            limit: 1,
++            depth: 0,
++            overrideAccess: true
++        });
++        const currentDoc = result.docs?.[0];
++        if (currentDoc) {
++            const filenames = [
++                currentDoc.filename,
++                ...Object.values(currentDoc.sizes || {}).map((size) => size?.filename)
++            ].filter((filename) => typeof filename === 'string' && filename.length > 0);
++            const docPrefix = buildPrefixWithObjectKey({
++                objectKey: currentDoc._objectKey,
++                prefix: currentDoc.prefix
++            });
++            const currentKeys = new Set(filenames.map((filename) => buildStoragePathData({
++                collectionPrefix,
++                docPrefix,
++                filename,
++                useCompositePrefixes
++            }).storageFilePath));
++            if (currentKeys.has(input.storageFilePath)) {
++                return { output: { deleted: false } };
++            }
++        }
++        await adapter.handleDelete({
++            collection,
++            doc: currentDoc || input.docSnapshot,
++            filename: input.filename,
++            req,
++            storageFilePath: input.storageFilePath
++        });
++        return { output: { deleted: true } };
++    }
++});
++
++export const cloudStoragePlugin = (pluginOptions) => {
++    const adapterInstances = new Map();
++    const wrappedCollections = Object.fromEntries(Object.entries(pluginOptions.collections || {}).map(([slug, options]) => {
++        if (!options || options === true || typeof options.adapter !== 'function') {
++            return [slug, options];
++        }
++        return [slug, {
++            ...options,
++            adapter: (args) => {
++                const adapter = options.adapter(args);
++                adapterInstances.set(slug, adapter);
++                return adapter;
++            }
++        }];
++    }));
++    const basePlugin = baseCloudStoragePlugin({ ...pluginOptions, collections: wrappedCollections });
++    return (incomingConfig) => {
++        const config = basePlugin(incomingConfig);
++        if (pluginOptions.enabled === false) {
++            return config;
++        }
++        const cleanupTasks = [];
++        for (const [slug, adapter] of adapterInstances) {
++            if (adapter?.name !== 's3') continue;
++            const collection = config.collections?.find((item) => item.slug === slug);
++            if (!collection || collection.versions) continue;
++            const options = pluginOptions.collections[slug];
++            cleanupTasks.push(createCleanupTask({
++                adapter,
++                collection,
++                collectionPrefix: options.prefix,
++                useCompositePrefixes: pluginOptions.useCompositePrefixes
++            }));
++        }
++        const existingTasks = config.jobs?.tasks || [];
++        const duplicate = cleanupTasks.find((task) => existingTasks.some((existing) => existing.slug === task.slug));
++        if (duplicate) {
++            throw new Error('Duplicate cloud storage cleanup task slug: ' + duplicate.slug);
++        }
++        if (cleanupTasks.length === 0) {
++            return config;
++        }
++        return {
++            ...config,
++            jobs: {
++                ...(config.jobs || {}),
++                tasks: [...existingTasks, ...cleanupTasks]
++            }
++        };
++    };
++};
