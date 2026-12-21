@@ -155,7 +155,36 @@ async function main(): Promise<void> {
       '--set',
       'ON_ERROR_STOP=1',
       '--command',
-      'DROP TABLE restore_sentinel',
+      "DROP TABLE restore_sentinel; CREATE FUNCTION public.restore_sentinel_function() RETURNS integer LANGUAGE SQL IMMUTABLE AS 'SELECT 7'; CREATE TYPE public.restore_sentinel_type AS ENUM ('must-survive')",
+    ], target.env)
+    await assert.rejects(
+      restoreBackup({
+        backupEncryptionKey: encryptionKey,
+        backupFile,
+        confirmIsolatedTarget: true,
+        restoreDatabaseUrl: targetUrl.toString(),
+        restoreRoot: path.join(temporaryDirectory, 'non-empty-objects-restore'),
+      }),
+      /Restore target database must be empty/,
+    )
+    const preservedObjects = await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--tuples-only',
+      '--no-align',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      "SELECT public.restore_sentinel_function()::text || ':' || enum_range(NULL::public.restore_sentinel_type)::text",
+    ], target.env)
+    assert.equal(preservedObjects.stdout.trim(), '7:{must-survive}')
+    await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      'DROP FUNCTION public.restore_sentinel_function(); DROP TYPE public.restore_sentinel_type',
     ], target.env)
 
     const restored = await restoreBackup({
