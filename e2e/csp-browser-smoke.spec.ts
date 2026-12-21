@@ -14,8 +14,6 @@ declare global {
   }
 }
 
-type JSONValue = string | number | boolean | null | JSONValue[] | { [key: string]: JSONValue }
-
 type APIResult = {
   status: number
   body: unknown
@@ -42,14 +40,14 @@ const browserAPI = async (
   page: Page,
   method: string,
   path: string,
-  data?: Record<string, JSONValue>,
+  data?: Record<string, unknown>,
 ): Promise<APIResult> =>
   page.evaluate(
-    async ({ requestMethod, requestPath, requestData }) => {
+    async ({ requestMethod, requestPath, requestBody }) => {
       const response = await fetch(requestPath, {
         method: requestMethod,
-        headers: requestData === undefined ? undefined : { 'Content-Type': 'application/json' },
-        body: requestData === undefined ? undefined : JSON.stringify(requestData),
+        headers: requestBody === undefined ? undefined : { 'Content-Type': 'application/json' },
+        body: requestBody,
         credentials: 'same-origin',
       })
       const text = await response.text()
@@ -61,7 +59,7 @@ const browserAPI = async (
       }
       return { status: response.status, body }
     },
-    { requestMethod: method, requestPath: path, requestData: data },
+    { requestMethod: method, requestPath: path, requestBody: data === undefined ? undefined : JSON.stringify(data) },
   )
 
 test('admin login, editor navigation, media upload, and public article rendering respect the current CSP baseline', async ({
