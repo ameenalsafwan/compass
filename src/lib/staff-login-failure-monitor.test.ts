@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { AuthenticationError, LockedAuth } from 'payload'
 import test from 'node:test'
 
-import { createStaffLoginFailureMonitor } from './staff-login-failure-monitor'
+import { createStaffLoginFailureMonitor, markStaffLoginAttempt } from './staff-login-failure-monitor'
 
 const makeRequest = (marked = true) => {
   const warnings: Record<string, unknown>[] = []
@@ -82,4 +82,13 @@ test('does not let logger failures alter authentication handling', () => {
   }
 
   assert.doesNotThrow(() => monitor({ error: new AuthenticationError(), req, now: 1_000 }))
+})
+
+
+test('initializes request context before marking a staff login attempt', () => {
+  const req = { context: undefined } as unknown as Parameters<typeof markStaffLoginAttempt>[0]
+
+  markStaffLoginAttempt(req)
+
+  assert.deepEqual(req.context, { staffLoginAttempt: true })
 })
