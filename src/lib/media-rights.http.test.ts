@@ -461,6 +461,44 @@ test('media rights are enforced through the Payload REST handlers', async () => 
       'Rejected multipart field batches must not leave partial files on disk',
     )
 
+    const oversizedFieldFilename = `oversized-field-${suffix}.png`
+    const oversizedFieldForm = new FormData()
+    oversizedFieldForm.append(
+      'file',
+      new File([Uint8Array.from(png)], oversizedFieldFilename, { type: 'image/png' }),
+    )
+    oversizedFieldForm.append(
+      '_payload',
+      JSON.stringify({
+        rightsHolder: 'Compass integration test',
+        licenseName: 'Test license',
+        licenseEvidence: 'Synthetic multipart field-size fixture',
+        rightsVerified: false,
+      }),
+    )
+    oversizedFieldForm.append('oversized-field', 'x'.repeat(1024 * 1024 + 1))
+    const oversizedFieldUpload = await invoke('POST', 'media', {
+      method: 'POST',
+      headers: { authorization: `JWT ${tokens.get('publisher')!}` },
+      body: oversizedFieldForm,
+    })
+    assert.equal(
+      oversizedFieldUpload.status,
+      413,
+      `Expected a multipart field larger than 1 MiB to be rejected: ${await oversizedFieldUpload.clone().text()}`,
+    )
+    const oversizedFieldRecord = await payload.find({
+      collection: 'media',
+      where: { filename: { equals: oversizedFieldFilename } },
+      limit: 1,
+      overrideAccess: true,
+    })
+    assert.equal(oversizedFieldRecord.totalDocs, 0, 'Rejected oversized fields must not create media records')
+    await assert.rejects(
+      access(resolve(mediaCollection.upload.staticDir!, oversizedFieldFilename)),
+      'Rejected oversized fields must not leave partial files on disk',
+    )
+
     const aggregateFilenames = Array.from(
       { length: 3 },
       (_, index) => `aggregate-limit-${index}-${suffix}.png`,
@@ -498,6 +536,43 @@ test('media rights are enforced through the Payload REST handlers', async () => 
         'Rejected aggregate requests must not leave partial files on disk',
       )
     }
+
+    const invalidImageFilename = `invalid-image-${suffix}.png`
+    const invalidImageForm = new FormData()
+    invalidImageForm.append(
+      'file',
+      new File([Buffer.from('not a valid image')], invalidImageFilename, { type: 'image/png' }),
+    )
+    invalidImageForm.append(
+      '_payload',
+      JSON.stringify({
+        rightsHolder: 'Compass integration test',
+        licenseName: 'Test license',
+        licenseEvidence: 'Synthetic image-processing failure fixture',
+        rightsVerified: false,
+      }),
+    )
+    const invalidImageUpload = await invoke('POST', 'media', {
+      method: 'POST',
+      headers: { authorization: `JWT ${tokens.get('publisher')!}` },
+      body: invalidImageForm,
+    })
+    assert.equal(
+      invalidImageUpload.status,
+      500,
+      `Expected malformed image processing to fail: ${await invalidImageUpload.clone().text()}`,
+    )
+    const invalidImageRecord = await payload.find({
+      collection: 'media',
+      where: { filename: { equals: invalidImageFilename } },
+      limit: 1,
+      overrideAccess: true,
+    })
+    assert.equal(invalidImageRecord.totalDocs, 0, 'Failed image processing must not create a media record')
+    await assert.rejects(
+      access(resolve(mediaCollection.upload.staticDir!, invalidImageFilename)),
+      'Failed image processing before persistence must not leave a partial file on disk',
+    )
 
     const spoofedDate = '2001-01-01T00:00:00.000Z'
 
