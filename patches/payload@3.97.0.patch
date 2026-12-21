@@ -1,0 +1,35 @@
+diff --git a/src/uploads/uploadFiles.ts b/src/uploads/uploadFiles.ts
+--- a/src/uploads/uploadFiles.ts
++++ b/src/uploads/uploadFiles.ts
+@@ -12,18 +12,19 @@
+   files: FileToSave[],
+   req: PayloadRequest,
+ ): Promise<void> => {
+-  try {
+-    await Promise.all(
+-      files.map(async (file) => {
+-        if ('sourcePath' in file) {
+-          await fs.copyFile(file.sourcePath, file.path)
+-        } else {
+-          await saveBufferToFile(file.buffer, file.path)
+-        }
+-      }),
+-    )
+-  } catch (err) {
+-    payload.logger.error(err)
++  const results = await Promise.allSettled(
++    files.map(async (file) => {
++      if ('sourcePath' in file) {
++        await fs.copyFile(file.sourcePath, file.path)
++      } else {
++        await saveBufferToFile(file.buffer, file.path)
++      }
++    }),
++  )
++
++  const failed = results.find((result) => result.status === 'rejected')
++  if (failed?.status === 'rejected') {
++    payload.logger.error(failed.reason)
+     throw new FileUploadError(req.t)
+   }
+ }
