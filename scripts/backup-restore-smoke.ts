@@ -128,16 +128,18 @@ async function main(): Promise<void> {
       '--command',
       "CREATE TABLE restore_sentinel (id integer PRIMARY KEY, marker text NOT NULL); INSERT INTO restore_sentinel (id, marker) VALUES (1, 'must-survive-rejected-restore')",
     ], target.env)
+    const nonEmptyRestoreRoot = path.join(temporaryDirectory, 'non-empty-restore')
     await assert.rejects(
       restoreBackup({
         backupEncryptionKey: encryptionKey,
         backupFile,
         confirmIsolatedTarget: true,
         restoreDatabaseUrl: targetUrl.toString(),
-        restoreRoot: path.join(temporaryDirectory, 'non-empty-restore'),
+        restoreRoot: nonEmptyRestoreRoot,
       }),
       /Restore target database must be empty/,
     )
+    await assert.rejects(stat(nonEmptyRestoreRoot), { code: 'ENOENT' })
     const sentinel = await runCommand('psql', [
       ...target.args,
       '--no-psqlrc',
@@ -194,7 +196,9 @@ async function main(): Promise<void> {
       '--command',
       "CREATE FUNCTION public.restore_sentinel_event_handler() RETURNS event_trigger LANGUAGE plpgsql AS $ BEGIN NULL; END $; CREATE EVENT TRIGGER restore_sentinel_event_trigger ON ddl_command_start EXECUTE FUNCTION public.restore_sentinel_event_handler(); ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO PUBLIC; CREATE PUBLICATION restore_sentinel_publication; CREATE FOREIGN DATA WRAPPER restore_sentinel_fdw; CREATE SERVER restore_sentinel_server FOREIGN DATA WRAPPER restore_sentinel_fdw; SELECT lo_create(424242)",
     ], target.env)
-    await assert.rejects(restoreBackup({ backupEncryptionKey: encryptionKey, backupFile, confirmIsolatedTarget: true, restoreDatabaseUrl: targetUrl.toString(), restoreRoot: path.join(temporaryDirectory, 'non-empty-catalog-objects-restore') }), /Restore target database must be empty/)
+    const nonEmptyCatalogRestoreRoot = path.join(temporaryDirectory, 'non-empty-catalog-objects-restore')
+    await assert.rejects(restoreBackup({ backupEncryptionKey: encryptionKey, backupFile, confirmIsolatedTarget: true, restoreDatabaseUrl: targetUrl.toString(), restoreRoot: nonEmptyCatalogRestoreRoot }), /Restore target database must be empty/)
+    await assert.rejects(stat(nonEmptyCatalogRestoreRoot), { code: 'ENOENT' })
     const preservedCatalogObjects = await runCommand('psql', [
       ...target.args,
       '--no-psqlrc',
