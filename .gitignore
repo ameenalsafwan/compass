@@ -11,3 +11,5 @@ coverage/
 .DS_Store
 src/payload-types.ts
 media/
+playwright-report/
+test-results/
