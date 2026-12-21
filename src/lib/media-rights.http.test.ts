@@ -47,6 +47,54 @@ const invoke = (
   })
 }
 
+const aggregateLimitMultipartBody = (
+  boundary: string,
+  filenames: string[],
+  fileSize: number,
+): ReadableStream<Uint8Array> => {
+  const encoder = new TextEncoder()
+  const payload = JSON.stringify({
+    rightsHolder: 'Compass integration test',
+    licenseName: 'Test license',
+    licenseEvidence: 'Synthetic aggregate request-size fixture',
+    rightsVerified: false,
+  })
+
+  async function* chunks(): AsyncGenerator<Uint8Array> {
+    for (const filename of filenames) {
+      yield encoder.encode(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: image/png\r\n\r\n`,
+      )
+      let remaining = fileSize
+      while (remaining > 0) {
+        const size = Math.min(64 * 1024, remaining)
+        yield new Uint8Array(size)
+        remaining -= size
+      }
+      yield encoder.encode('\r\n')
+    }
+
+    yield encoder.encode(
+      `--${boundary}\r\nContent-Disposition: form-data; name="_payload"\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${boundary}--\r\n`,
+    )
+  }
+
+  const iterator = chunks()
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = await iterator.next()
+      if (next.done) {
+        controller.close()
+      } else {
+        controller.enqueue(next.value)
+      }
+    },
+    cancel() {
+      void iterator.return(undefined)
+    },
+  })
+}
+
 const jsonRequest = (method: Method, path: string, token: string, data: unknown) =>
   invoke(method, path, {
     method,
@@ -370,6 +418,84 @@ test('media rights are enforced through the Payload REST handlers', async () => 
       await assert.rejects(
         access(resolve(mediaCollection.upload.staticDir!, filename)),
         'Rejected multipart file batches must not leave partial files on disk',
+      )
+    }
+
+    const tooManyFieldsFilename = `too-many-fields-${suffix}.png`
+    const tooManyFieldsForm = new FormData()
+    tooManyFieldsForm.append(
+      'file',
+      new File([Uint8Array.from(png)], tooManyFieldsFilename, { type: 'image/png' }),
+    )
+    tooManyFieldsForm.append(
+      '_payload',
+      JSON.stringify({
+        rightsHolder: 'Compass integration test',
+        licenseName: 'Test license',
+        licenseEvidence: 'Synthetic multipart field-count fixture',
+        rightsVerified: false,
+      }),
+    )
+    for (let index = 0; index < 20; index += 1) {
+      tooManyFieldsForm.append(`extra-field-${index}`, 'field-limit fixture')
+    }
+    const tooManyFieldsUpload = await invoke('POST', 'media', {
+      method: 'POST',
+      headers: { authorization: `JWT ${tokens.get('publisher')!}` },
+      body: tooManyFieldsForm,
+    })
+    assert.equal(
+      tooManyFieldsUpload.status,
+      413,
+      `Expected more than twenty multipart fields to be rejected: ${await tooManyFieldsUpload.clone().text()}`,
+    )
+    const tooManyFieldsRecord = await payload.find({
+      collection: 'media',
+      where: { filename: { equals: tooManyFieldsFilename } },
+      limit: 1,
+      overrideAccess: true,
+    })
+    assert.equal(tooManyFieldsRecord.totalDocs, 0, 'Rejected multipart field batches must not create media records')
+    await assert.rejects(
+      access(resolve(mediaCollection.upload.staticDir!, tooManyFieldsFilename)),
+      'Rejected multipart field batches must not leave partial files on disk',
+    )
+
+    const aggregateFilenames = Array.from(
+      { length: 3 },
+      (_, index) => `aggregate-limit-${index}-${suffix}.png`,
+    )
+    const aggregateBoundary = `compass-aggregate-${suffix}`
+    const aggregateBody = aggregateLimitMultipartBody(
+      aggregateBoundary,
+      aggregateFilenames,
+      17 * 1024 * 1024,
+    )
+    const aggregateLimitUpload = await invoke('POST', 'media', {
+      method: 'POST',
+      headers: {
+        authorization: `JWT ${tokens.get('publisher')!}`,
+        'content-type': `multipart/form-data; boundary=${aggregateBoundary}`,
+      },
+      body: aggregateBody,
+      duplex: 'half',
+    } as RequestInit)
+    assert.equal(
+      aggregateLimitUpload.status,
+      413,
+      `Expected a multipart request larger than 50 MiB to be rejected: ${await aggregateLimitUpload.clone().text()}`,
+    )
+    for (const filename of aggregateFilenames) {
+      const record = await payload.find({
+        collection: 'media',
+        where: { filename: { equals: filename } },
+        limit: 1,
+        overrideAccess: true,
+      })
+      assert.equal(record.totalDocs, 0, 'Rejected aggregate requests must not create media records')
+      await assert.rejects(
+        access(resolve(mediaCollection.upload.staticDir!, filename)),
+        'Rejected aggregate requests must not leave partial files on disk',
       )
     }
 
