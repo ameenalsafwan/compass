@@ -155,7 +155,7 @@ async function main(): Promise<void> {
       '--set',
       'ON_ERROR_STOP=1',
       '--command',
-      "DROP TABLE restore_sentinel; CREATE FUNCTION public.restore_sentinel_function() RETURNS integer LANGUAGE SQL IMMUTABLE AS 'SELECT 7'; CREATE TYPE public.restore_sentinel_type AS ENUM ('must-survive')",
+      "DROP TABLE restore_sentinel; CREATE FUNCTION public.restore_sentinel_function() RETURNS integer LANGUAGE SQL IMMUTABLE AS 'SELECT 7'; CREATE TYPE public.restore_sentinel_type AS ENUM ('must-survive'); CREATE TABLE public.restore_sentinel_stats_table (marker integer, marker_text text); CREATE STATISTICS public.restore_sentinel_stats (dependencies) ON marker, marker_text FROM public.restore_sentinel_stats_table; CREATE TEXT SEARCH DICTIONARY public.restore_sentinel_dictionary (TEMPLATE = pg_catalog.simple)",
     ], target.env)
     await assert.rejects(
       restoreBackup({
@@ -175,16 +175,16 @@ async function main(): Promise<void> {
       '--set',
       'ON_ERROR_STOP=1',
       '--command',
-      "SELECT public.restore_sentinel_function()::text || ':' || enum_range(NULL::public.restore_sentinel_type)::text",
+      "SELECT public.restore_sentinel_function()::text || ':' || enum_range(NULL::public.restore_sentinel_type)::text || ':' || EXISTS (SELECT 1 FROM pg_statistic_ext WHERE stxname = 'restore_sentinel_stats')::text || ':' || EXISTS (SELECT 1 FROM pg_ts_dict WHERE dictname = 'restore_sentinel_dictionary')::text",
     ], target.env)
-    assert.equal(preservedObjects.stdout.trim(), '7:{must-survive}')
+    assert.equal(preservedObjects.stdout.trim(), '7:{must-survive}:true:true')
     await runCommand('psql', [
       ...target.args,
       '--no-psqlrc',
       '--set',
       'ON_ERROR_STOP=1',
       '--command',
-      'DROP FUNCTION public.restore_sentinel_function(); DROP TYPE public.restore_sentinel_type',
+      'DROP FUNCTION public.restore_sentinel_function(); DROP TYPE public.restore_sentinel_type; DROP STATISTICS public.restore_sentinel_stats; DROP TABLE public.restore_sentinel_stats_table; DROP TEXT SEARCH DICTIONARY public.restore_sentinel_dictionary',
     ], target.env)
 
     const restored = await restoreBackup({
