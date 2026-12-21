@@ -49,7 +49,8 @@
       "@esbuild-kit/core-utils>esbuild": "0.25.12"
     },
     "patchedDependencies": {
-      "payload@3.97.0": "patches/payload@3.97.0.patch"
+      "payload@3.97.0": "patches/payload@3.97.0.patch",
+      "@payloadcms/plugin-cloud-storage@3.97.0": "patches/payload-plugin-cloud-storage@3.97.0.patch"
     }
   },
   "packageManager": "pnpm@10.34.10"
