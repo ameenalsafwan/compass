@@ -64,6 +64,25 @@ async function main(): Promise<void> {
     await mkdir(mediaDirectory)
     await writeFile(path.join(mediaDirectory, 'synthetic-media.bin'), mediaPayload)
 
+    const previousBucket = process.env.S3_BUCKET
+    process.env.S3_BUCKET = 'synthetic-backup-test'
+    try {
+      await assert.rejects(
+        createBackup({
+          backupEncryptionKey: encryptionKey,
+          databaseUrl,
+          mediaDirectory,
+          migrationsDirectory: path.resolve('src/migrations'),
+          outputFile: path.join(temporaryDirectory, 'must-not-create.backup.enc'),
+          releaseSha: 'ci-backup-restore-smoke',
+        }),
+        /supports local media only/,
+      )
+    } finally {
+      if (previousBucket === undefined) delete process.env.S3_BUCKET
+      else process.env.S3_BUCKET = previousBucket
+    }
+
     const backup = await createBackup({
       backupEncryptionKey: encryptionKey,
       databaseUrl,
@@ -79,6 +98,27 @@ async function main(): Promise<void> {
     const encryptedBytes = await readFile(backupFile)
     assert.equal(encryptedBytes.subarray(0, 8).toString('ascii'), 'CMPBK001')
     assert.equal(encryptedBytes.includes(mediaPayload), false)
+
+    await assert.rejects(
+      restoreBackup({
+        backupEncryptionKey: encryptionKey,
+        backupFile,
+        confirmIsolatedTarget: false,
+        restoreDatabaseUrl: targetUrl.toString(),
+        restoreRoot: path.join(temporaryDirectory, 'unconfirmed-restore'),
+      }),
+      /RESTORE_CONFIRM_ISOLATED_TARGET=YES/,
+    )
+    await assert.rejects(
+      restoreBackup({
+        backupEncryptionKey: encryptionKey,
+        backupFile,
+        confirmIsolatedTarget: true,
+        restoreDatabaseUrl: databaseUrl,
+        restoreRoot: path.join(temporaryDirectory, 'same-database-restore'),
+      }),
+      /different database from DATABASE_URL/,
+    )
 
     const restored = await restoreBackup({
       backupEncryptionKey: encryptionKey,
