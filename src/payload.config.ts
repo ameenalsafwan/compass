@@ -17,6 +17,7 @@ import { uploadPolicy } from './lib/upload-policy'
 import { cleanupFailedMediaUpload } from './lib/media-upload-compensation'
 import { monitorStaffLoginFailure } from './lib/staff-login-failure-monitor'
 import { cleanupCloudStorageObjectTask } from './jobs/cleanupCloudStorageObject'
+import { cleanupLocalMediaFileTask } from './jobs/cleanupLocalMediaFile'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -79,7 +80,7 @@ export default buildConfig({
       },
     },
     enableConcurrencyControl: true,
-    tasks: [cleanupCloudStorageObjectTask],
+    tasks: [cleanupCloudStorageObjectTask, cleanupLocalMediaFileTask],
   },
   localization: {
     locales: ['ar', 'en'],
