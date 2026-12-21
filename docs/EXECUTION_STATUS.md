@@ -634,4 +634,4 @@
 - الاختبار ينشئ مدير E2E معزولاً في PostgreSQL، ويسجل الدخول إلى Payload admin، ويتنقل إلى Articles، ويرفع صورة PNG مولدة داخل الاختبار مع بيانات حقوق صريحة، ثم ينشئ مقالاً ويعتمده وينشره عبر جلسة المدير ويختبر عرضه العام وصورة الغلاف وJSON-LD.
 - يجمع الاختبار CSP response headers و`securitypolicyviolation` وpage errors وsame-origin request/server failures وطلبات Google Fonts وأصل صورة Payload.
 - أضيف `.github/workflows/browser-smoke.yml` بمخدم PostgreSQL مؤقت وأسرار عشوائية خاصة بالـCI، ولا يعتمد على مزود تخزين أو تقرير خارجي. أضيفت مخرجات Playwright إلى `.gitignore`.
-- لا تتغير رؤوس CSP ولا يضاف report-only؛ الاختبار يثبت baseline الحالي فقط. نتائج CI النهائية مطلوبة قبل اعتبار smoke suite معتمدة.
+- لا تتغير رؤوس CSP ولا يضاف report-only؛ الاختبار يثبت baseline الحالي فقط. اجتازت Application CI وDocumentation validation وSecret scanning وBrowser smoke على الرأس e14a52b5c621cce94f96b3a712f54ebac72f6061. لا يثبت ذلك سلامة سياسة أشد؛ تبقى أي إضافة لـscript-src/style-src أو report-only مشروطة باختبار مرشح مستقل واعتماد collector وretention.
