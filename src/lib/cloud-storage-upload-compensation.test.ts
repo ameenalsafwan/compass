@@ -460,6 +460,7 @@ test('deletes an S3 object only when the current media document no longer refere
 })
 
 test('does not register durable cleanup tasks for versioned collections', async () => {
+  const cloudStoragePlugin = await loadCloudStoragePlugin()
   const adapter = {
     name: 's3',
     fields: [],
@@ -485,7 +486,6 @@ test('does not register durable cleanup tasks for versioned collections', async 
 })
 
 test('rethrows cleanup failures so the Payload job runner can retry them', async () => {
-  const cloudStoragePlugin = await loadCloudStoragePlugin()
   const adapter = {
     name: 's3',
     fields: [],
