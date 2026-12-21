@@ -68,13 +68,21 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +        state.safeToDelete = false;
 +        return adapter.handleDelete(deleteArgs);
 +    };
-+    const originalUpdate = req.payload.update;
-+    req.payload.update = async (...updateArgs) => {
-+        if (state.errors.length > 0) {
-+            throw state.errors[0];
++    const originalPayload = req.payload;
++    req.payload = new Proxy(originalPayload, {
++        get (target, property) {
++            if (property === 'update') {
++                return async (...updateArgs)=>{
++                    if (state.errors.length > 0) {
++                        throw state.errors[0];
++                    }
++                    return originalPayload.update.apply(originalPayload, updateArgs);
++                };
++            }
++            const value = Reflect.get(target, property, target);
++            return typeof value === 'function' ? value.bind(target) : value;
 +        }
-+        return originalUpdate.apply(req.payload, updateArgs);
-+    };
++    });
 +    try {
 +        const result = await getAfterChangeHookUnsafe({
 +            ...options,
@@ -113,7 +121,7 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +        }
 +        throw error;
 +    } finally {
-+        req.payload.update = originalUpdate;
++        req.payload = originalPayload;
 +    }
 +};
 +//# sourceMappingURL=afterChange.js.map
