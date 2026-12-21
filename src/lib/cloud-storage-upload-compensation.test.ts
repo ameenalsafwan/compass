@@ -3,7 +3,6 @@ import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import test from 'node:test'
-import { cloudStoragePlugin } from '@payloadcms/plugin-cloud-storage'
 
 type QueueCall = {
   task: string
@@ -43,6 +42,11 @@ const prefixURL = pathToFileURL(
 const loadAfterChangeHook = async () => {
   const module = await import(afterChangeURL)
   return module.getAfterChangeHook as (options: unknown) => (args: unknown) => Promise<unknown>
+}
+
+const loadCloudStoragePlugin = async () => {
+  const module = await import(pathToFileURL(cloudStorageEntry).href)
+  return module.cloudStoragePlugin as (options: never) => (config: never) => any
 }
 
 const makeDoc = (filename = 'original.png') => ({
@@ -346,6 +350,7 @@ test('registers an S3 cleanup task that preserves objects still referenced by th
     },
     staticHandler: async () => new Response(null, { status: 404 }),
   }
+  const cloudStoragePlugin = await loadCloudStoragePlugin()
   const plugin = cloudStoragePlugin({
     collections: {
       media: {
@@ -453,7 +458,7 @@ test('deletes an S3 object only when the current media document no longer refere
   assert.deepEqual(deleteCalls, [{ filename: 'original.png', storageFilePath: 'media/original.png' }])
 })
 
-test('does not register durable cleanup tasks for versioned collections', () => {
+test('does not register durable cleanup tasks for versioned collections', async () => {
   const adapter = {
     name: 's3',
     fields: [],
@@ -489,6 +494,7 @@ test('rethrows cleanup failures so the Payload job runner can retry them', async
     },
     staticHandler: async () => new Response(null, { status: 404 }),
   }
+  const cloudStoragePlugin = await loadCloudStoragePlugin()
   const plugin = cloudStoragePlugin({
     collections: {
       media: {
