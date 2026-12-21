@@ -27,7 +27,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'pnpm dev --hostname 127.0.0.1 --port 3000',
+    command: 'pnpm generate:importmap && pnpm dev --hostname 127.0.0.1 --port 3000',
     url: `${baseURL}/admin/login`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
