@@ -37,33 +37,33 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:17-alpine
+        image: pgvector/pgvector:pg18-trixie
         env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: compass_e2e
+          POSTGRES_USER: compass
+          POSTGRES_PASSWORD: compass_ci_password
+          POSTGRES_DB: compass
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d compass_e2e"
+          --health-cmd "pg_isready -U compass -d compass"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     env:
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/compass_e2e
+      DATABASE_URL: postgresql://compass:compass_ci_password@localhost:5432/compass
       NEXT_PUBLIC_SERVER_URL: http://127.0.0.1:3000
       E2E_ADMIN_EMAIL: e2e-admin@compass.dev
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 10.34.10
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26.13.1
           cache: pnpm
