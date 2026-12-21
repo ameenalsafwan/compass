@@ -3,6 +3,7 @@ import { hasPublishedArticleUsingMedia } from '../lib/published-media-usage'
 import { toSafeHttpUrl } from '../lib/external-url'
 import { allowRoles, manageMediaRights, roleOf, verifiedMediaOrStaff } from '../access/roles'
 import { recordAuditEvent } from '../lib/audit-event'
+import { captureMediaUploadForCompensation } from '../lib/media-upload-compensation'
 
 const rightsMetadataFields = [
   'sourceUrl',
@@ -97,7 +98,8 @@ export const Media: CollectionConfig = {
   ],
   hooks: {
     beforeChange: [
-      async ({ data, originalDoc, req }) => {
+      async ({ collection, data, originalDoc, req }) => {
+        await captureMediaUploadForCompensation({ collection, data, req })
         const next = data as Record<string, unknown> | undefined
         const previous = originalDoc as {
           id?: string | number
