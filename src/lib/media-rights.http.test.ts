@@ -541,7 +541,7 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     const invalidImageForm = new FormData()
     invalidImageForm.append(
       'file',
-      new File([Buffer.from('not a valid image')], invalidImageFilename, { type: 'image/png' }),
+      new File([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0])], invalidImageFilename, { type: 'image/png' }),
     )
     invalidImageForm.append(
       '_payload',
