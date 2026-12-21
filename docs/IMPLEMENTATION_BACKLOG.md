@@ -262,3 +262,5 @@
 
 
 - 2026-12-21 | أضيف تعويض adapter السحابي في PR #66 برقعة Payload plugin 3.97.0: تنتظر كل عمليات upload الشقيقة، ويمنع فشل أي منها تحديث metadata، ثم يحذف الكائنات الجديدة عبر handleDelete مع حماية مفاتيح previousDoc. اختبارات fake adapter تغطي الرفع الجزئي وفشل metadata وتعارض المفاتيح وفشل حذف القديم. CI كامل ناجح. بقيت إعادة المحاولة الدائمة، والانقطاع، والكتابة فوق مفتاح مطابق، واختبار مزود فعلي، وLocal API.
+
+- 2026-12-21 | اكتمل تدقيق artifact المنشور `@purposeinplay/payload-totp@0.5.1`: AES-GCM وbcrypt وعمليات PostgreSQL الذرية اجتازت الفحص الأولي، لكن API hook يطبق على collections فقط ويعتمد على `req.user.totp.enabled` في JWT دون قراءة DB، ولا يغطي globals أو forceSetup لغير المسجلين أو الجلسات القديمة أو custom endpoints؛ لا يوجد `totpAccess` في exports المنشورة، وحقل `enabled` بلا منع field-level update. لا اعتماد للحزمة؛ Issue #24 تبقى مفتوحة حتى إصدار يعالج هذه الفجوات واختبارات COMPASS على PostgreSQL 3.97.x.
