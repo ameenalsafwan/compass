@@ -65,27 +65,36 @@ test('cleanup job deletion follows the surrounding Payload transaction', async (
   }
 
   const commitJob = await makeJob()
-  const commitTransactionID = await payload.db.beginTransaction()
-  assert.ok(commitTransactionID)
-  const commitReq = await createLocalReq(
-    { req: { transactionID: commitTransactionID } },
-    payload,
-  )
-  await payload.delete({
-    collection: 'payload-jobs',
-    id: commitJob.id,
-    depth: 0,
-    overrideAccess: true,
-    req: commitReq,
-  })
-  await payload.db.commitTransaction(commitTransactionID)
-
-  await assert.rejects(
-    payload.findByID({
+  try {
+    const commitTransactionID = await payload.db.beginTransaction()
+    assert.ok(commitTransactionID)
+    const commitReq = await createLocalReq(
+      { req: { transactionID: commitTransactionID } },
+      payload,
+    )
+    await payload.delete({
       collection: 'payload-jobs',
       id: commitJob.id,
       depth: 0,
       overrideAccess: true,
-    }),
-  )
+      req: commitReq,
+    })
+    await payload.db.commitTransaction(commitTransactionID)
+
+    await assert.rejects(
+      payload.findByID({
+        collection: 'payload-jobs',
+        id: commitJob.id,
+        depth: 0,
+        overrideAccess: true,
+      }),
+    )
+  } finally {
+    await payload.delete({
+      collection: 'payload-jobs',
+      id: commitJob.id,
+      depth: 0,
+      overrideAccess: true,
+    }).catch(() => undefined)
+  }
 })
