@@ -2,11 +2,9 @@ import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { createReadStream } from 'node:fs'
 import {
-  lstat,
   mkdir,
   mkdtemp,
   readFile,
-  readdir,
   rename,
   rm,
   stat,
@@ -131,8 +129,25 @@ async function digestFile(filePath: string): Promise<FileDigest> {
 }
 
 async function archiveDirectory(sourceDirectory: string, archivePath: string): Promise<void> {
-  await mkdir(sourceDirectory, { recursive: true })
-  await runCommand('tar', ['-czf', archivePath, '-C', sourceDirectory, '.'])
+  let directory = sourceDirectory
+  let temporaryEmptyDirectory: string | undefined
+
+  try {
+    const info = await stat(sourceDirectory)
+    if (!info.isDirectory()) throw new Error(`Backup source is not a directory: ${sourceDirectory}`)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    temporaryEmptyDirectory = await mkdtemp(path.join(tmpdir(), 'compass-empty-backup-source-'))
+    directory = temporaryEmptyDirectory
+  }
+
+  try {
+    await runCommand('tar', ['-czf', archivePath, '-C', directory, '.'])
+  } finally {
+    if (temporaryEmptyDirectory) {
+      await rm(temporaryEmptyDirectory, { recursive: true, force: true })
+    }
+  }
 }
 
 async function getReleaseSha(): Promise<string> {
@@ -172,7 +187,7 @@ async function ensureDirectoryDoesNotExist(directory: string): Promise<void> {
   }
 }
 
-async function validateArchiveEntries(archivePath: string, allowed: Set<string>): Promise<void> {
+async function validateArchiveEntries(archivePath: string, allowed?: Set<string>): Promise<void> {
   const listing = await runCommand('tar', ['-tzf', archivePath])
   const entries = listing.stdout.split('\n').map((entry) => entry.trim()).filter(Boolean)
 
@@ -185,7 +200,7 @@ async function validateArchiveEntries(archivePath: string, allowed: Set<string>)
       normalized === '..' ||
       normalized.startsWith('../') ||
       entry.includes('\\') ||
-      !allowed.has(normalized)
+      (allowed !== undefined && !allowed.has(normalized))
     ) {
       throw new Error(`Backup archive contains an unexpected path: ${entry}`)
     }
@@ -346,8 +361,8 @@ export async function restoreBackup(options: {
       verifyDigest(mediaArchive, manifest.files.mediaArchive),
       verifyDigest(migrationsArchive, manifest.files.migrationsArchive),
     ])
-    await validateArchiveEntries(mediaArchive, new Set(['.', './']))
-    await validateArchiveEntries(migrationsArchive, new Set(['.', './']))
+    await validateArchiveEntries(mediaArchive)
+    await validateArchiveEntries(migrationsArchive)
 
     await ensureDirectoryDoesNotExist(outputRoot)
     await mkdir(outputRoot, { recursive: true })
