@@ -348,6 +348,36 @@ async function assertDatabaseIsEmpty(connection: PgConnection): Promise<void> {
         JOIN pg_namespace AS namespace ON namespace.oid = coll.collnamespace
         WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
       )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_statistic_ext AS statistics
+        JOIN pg_namespace AS namespace ON namespace.oid = statistics.stxnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_ts_config AS config
+        JOIN pg_namespace AS namespace ON namespace.oid = config.cfgnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_ts_dict AS dictionary
+        JOIN pg_namespace AS namespace ON namespace.oid = dictionary.dictnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_ts_parser AS parser
+        JOIN pg_namespace AS namespace ON namespace.oid = parser.prsnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_ts_template AS template
+        JOIN pg_namespace AS namespace ON namespace.oid = template.tmplnamespace
+        WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+      )
       THEN 'not-empty' ELSE 'empty' END`,
   ], connection.env)
 
