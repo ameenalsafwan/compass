@@ -44,10 +44,11 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +    wrappedAdapter.handleUpload = async (uploadArgs) => {
 +        const { file, storageFilePath } = uploadArgs;
 +        const uploadIndex = state.nextUploadIndex++;
-+        if (
-+            !previousKeys.has(storageFilePath) &&
-+            !state.files.some((item)=>item.storageFilePath === storageFilePath)
-+        ) {
++        if (previousKeys.has(storageFilePath)) {
++            state.errors.push(new Error('Cloud storage upload would overwrite an object still referenced by the previous document.'));
++            return { __compassUploadFailure: true };
++        }
++        if (!state.files.some((item)=>item.storageFilePath === storageFilePath)) {
 +            state.files.push({ filename: file.filename, storageFilePath });
 +        }
 +        try {
