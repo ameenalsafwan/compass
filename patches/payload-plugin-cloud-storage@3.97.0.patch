@@ -4,7 +4,7 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 @@ -12,1 +12,1 @@
 -export const getAfterChangeHook = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
 +const getAfterChangeHookUnsafe = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
-@@ -157,1 +157,166 @@
+@@ -157,1 +157,184 @@
 -//# sourceMappingURL=afterChange.js.map
 +export const getAfterChangeHook = (options)=>async (args)=>{
 +    const { adapter, collection, collectionPrefix, useCompositePrefixes } = options;
