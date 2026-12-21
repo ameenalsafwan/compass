@@ -55,7 +55,7 @@
 
 ## 4. فجوات ما زالت مفتوحة: Local API وانقطاع العملية وأخطاء التعويض
 
-- **S3 / cloud adapter:** عولج سباق الرفع الجزئي وفشل تحديث metadata في PR #66 عبر غلاف `GeneratedAdapter.handleUpload` وتعويض الكائنات الجديدة بعقد `handleDelete`، مع حماية مفاتيح `previousDoc`. ما زال مطلوباً تصميم إعادة محاولة دائمة لأخطاء الحذف، والتعامل مع انقطاع العملية، وحسم الكتابة فوق مفتاح قديم مطابق، ثم اختبار تكاملي مع مزود فعلي بعد اعتماده. لا تتطلب اختبارات fake adapter الحالية أي بيانات اعتماد أو إعداد تخزين.
+- **S3 / cloud adapter:** عولج سباق الرفع الجزئي وفشل تحديث metadata في PR #67 عبر غلاف `GeneratedAdapter.handleUpload` وتعويض الكائنات الجديدة بعقد `handleDelete`، مع حماية مفاتيح `previousDoc`. ما زال مطلوباً تصميم إعادة محاولة دائمة لأخطاء الحذف، والتعامل مع انقطاع العملية، وحسم الكتابة فوق مفتاح قديم مطابق، ثم اختبار تكاملي مع مزود فعلي بعد اعتماده. لا تتطلب اختبارات fake adapter الحالية أي بيانات اعتماد أو إعداد تخزين.
 - **Local API:** لا يصح تعميم تعويض HTTP الحالي على استدعاءات Payload Local API. في Payload 3.97.0 يستدعي `routeError` معالجات `afterError` الخاصة بالمجموعة والإعداد العام عند معالجة أخطاء المسارات HTTP؛ أما عمليات Local API فتلتقط الخطأ داخل عملية الإنشاء/التحديث، تنهي المعاملة ثم تعيد رمي الخطأ، ولا تمر تلقائياً عبر `routeError`. أُضيف اختبار تكامل تجريبي عبر `payload.create` وأثبت أن الملف يبقى بعد فشل `afterChange`؛ لذلك أزيل هذا الاختبار والتغيير الذي كان يوحي بتغطية غير موجودة. لا يوجد حالياً ضمان تنظيف تلقائي لـLocal API. إذا أضيف استدعاء إنتاجي يرفع وسائط عبر Local API، فيجب أن يمر عبر غلاف خدمة صريح يملك نفس `req` وسياق التعويض ويستدعي التنظيف بعد فشل العملية، مع اختبار تكامل حقيقي لذلك الغلاف. كما أن حدود multipart HTTP لا تفرض حصة موارد على Local API.
 - **انقطاع العملية:** لا توجد حالياً مصالحة دورية موثقة للملفات أو الكائنات اليتيمة بعد انقطاع العملية. لا تضف حذفاً دورياً عاماً قبل وضع سجل ملكية/عمر آمن يميز الملفات قيد الاستخدام.
 - **فشل الحذف:** أخطاء حذف الملفات المحلية تسجل ولا يعاد تنفيذها تلقائياً؛ مسار adapter يحتاج سياسة مماثلة قابلة للرصد وإعادة المحاولة.
@@ -93,7 +93,7 @@
 
 - [uploadFiles.ts — المصدر upstream الذي كان يستخدم Promise.all](https://github.com/payloadcms/payload/blob/v3.97.0/packages/payload/src/uploads/uploadFiles.ts)
 - [PR #61 — رقعة runtime المحلي واختبار سباق الكتابة](https://github.com/ameenalsafwan/compass/pull/61)
-- [PR #66 — تعويض رفع cloud adapter واختبارات fake adapter](https://github.com/ameenalsafwan/compass/pull/66)
+- [PR #67 — تعويض رفع cloud adapter واختبارات fake adapter](https://github.com/ameenalsafwan/compass/pull/66)
 - `patches/payload-plugin-cloud-storage@3.97.0.patch`
 - [create.ts — ترتيب رفع الملفات وكتابة السجل ومعالجة rollback](https://github.com/payloadcms/payload/blob/v3.97.0/packages/payload/src/collections/operations/create.ts)
 - [plugin-cloud-storage afterChange.ts — رفع كائنات المحول وتحديث metadata](https://github.com/payloadcms/payload/blob/v3.97.0/packages/plugin-cloud-storage/src/hooks/afterChange.ts)
