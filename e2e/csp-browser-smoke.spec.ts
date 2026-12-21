@@ -193,6 +193,12 @@ test('admin login, editor navigation, media upload, and public article rendering
     mediaFilename = uploadedDoc.filename
     expect(mediaId).toBeDefined()
     expect(mediaFilename).toBeTruthy()
+    const mediaRead = await browserAPI(page, 'GET', `/api/media/${mediaId}?depth=0`)
+    expect(mediaRead.status, JSON.stringify(mediaRead.body)).toBe(200)
+    const mediaReadDoc = (
+      (mediaRead.body as { doc?: { rightsVerified?: boolean } }).doc ?? mediaRead.body
+    ) as { rightsVerified?: boolean }
+    expect(mediaReadDoc.rightsVerified).toBe(true)
     await assertNoCSPViolations(page)
 
     const slug = `csp-browser-smoke-${suffix}`
@@ -246,9 +252,21 @@ test('admin login, editor navigation, media upload, and public article rendering
       page,
       'PATCH',
       `/api/articles/${articleId}?locale=ar`,
-      { reviewStatus: 'approved' },
+      { reviewStatus: 'approved', reviewNotes: 'Reviewed for the automated browser smoke test.' },
     )
     expect(approved.status, JSON.stringify(approved.body)).toBe(200)
+    const approvedRead = await browserAPI(
+      page,
+      'GET',
+      `/api/articles/${articleId}?locale=ar&depth=1`,
+    )
+    expect(approvedRead.status, JSON.stringify(approvedRead.body)).toBe(200)
+    const approvedDoc = (
+      (approvedRead.body as { doc?: { reviewStatus?: string; reviewedContentHash?: string | null } }).doc ??
+      approvedRead.body
+    ) as { reviewStatus?: string; reviewedContentHash?: string | null }
+    expect(approvedDoc.reviewStatus).toBe('approved')
+    expect(approvedDoc.reviewedContentHash).toBeTruthy()
 
     const published = await browserAPI(
       page,
