@@ -94,7 +94,10 @@ export const captureMediaUploadForCompensation = async ({
   const knownFilenames = new Set(files.map((file) => file.filename))
 
   for (const filename of [...new Set(filenames)]) {
-    if (!isSafeFilename(filename) || knownFilenames.has(filename)) {
+    if (!isSafeFilename(filename)) {
+      throw new Error('Unsafe media filename before local upload.')
+    }
+    if (knownFilenames.has(filename)) {
       continue
     }
 
