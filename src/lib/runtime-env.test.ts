@@ -8,7 +8,7 @@ import {
 } from './runtime-env'
 
 const validEnvironment = {
-  DATABASE_URL: 'postgresql://compass:secret@db.example.test:5432/compass',
+  DATABASE_URL: 'postgresql://compass:db-password-distinct-0123456789@db.example.test:5432/compass',
   PAYLOAD_SECRET: 'a-secure-production-secret-with-more-than-32-chars',
   NEXT_PUBLIC_SERVER_URL: 'https://compass.example.test',
   CRON_SECRET: 'a-separate-cron-secret-with-more-than-32-chars',
@@ -68,8 +68,8 @@ test('accepts complete optional S3 configuration', () => {
     ...validEnvironment,
     S3_BUCKET: 'compass-media',
     S3_REGION: 'eu-west-1',
-    S3_ACCESS_KEY_ID: 'access-key',
-    S3_SECRET_ACCESS_KEY: 'secret-key',
+    S3_ACCESS_KEY_ID: 'AKIAEXAMPLEKEYID1234',
+    S3_SECRET_ACCESS_KEY: 's3-secret-credential-distinct-0123456789',
     S3_ENDPOINT: 'https://s3.example.test',
   }, true), [])
 })
@@ -185,5 +185,72 @@ test('detects bootstrap password reuse when the database URL encodes special cha
     DATABASE_URL: `postgresql://compass:${encodeURIComponent(sharedPassword)}@db.example.test:5432/compass`,
   }), [
     'BOOTSTRAP_ADMIN_PASSWORD must not reuse another application or infrastructure secret',
+  ])
+})
+
+
+test('rejects local and placeholder database credentials in production', () => {
+  assert.deepEqual(getProductionEnvironmentErrors({
+    ...validEnvironment,
+    DATABASE_URL: 'postgresql://compass:compass_dev_only@db.example.test:5432/compass',
+  }, true), [
+    'DATABASE_URL password must not be a local-development or placeholder value',
+  ])
+
+  assert.deepEqual(getProductionEnvironmentErrors({
+    ...validEnvironment,
+    POSTGRES_PASSWORD: 'compass_dev_only',
+  }, true), [
+    'POSTGRES_PASSWORD must not be a local-development or placeholder value',
+  ])
+})
+
+test('rejects reused production credentials', () => {
+  const shared = 'a-shared-production-secret-with-sufficient-length-012345'
+  assert.deepEqual(getProductionEnvironmentErrors({
+    ...validEnvironment,
+    PAYLOAD_SECRET: shared,
+    CRON_SECRET: shared,
+  }, true), [
+    'PAYLOAD_SECRET and CRON_SECRET must be different values',
+  ])
+
+  assert.deepEqual(getProductionEnvironmentErrors({
+    ...validEnvironment,
+    DATABASE_URL: `postgresql://compass:${encodeURIComponent(validEnvironment.PAYLOAD_SECRET)}@db.example.test:5432/compass`,
+  }, true), [
+    'Database credentials must not reuse PAYLOAD_SECRET or CRON_SECRET',
+  ])
+
+  assert.deepEqual(getProductionEnvironmentErrors({
+    ...validEnvironment,
+    S3_BUCKET: 'compass-media',
+    S3_REGION: 'eu-west-1',
+    S3_ACCESS_KEY_ID: 'AKIAEXAMPLEKEYID1234',
+    S3_SECRET_ACCESS_KEY: validEnvironment.CRON_SECRET,
+  }, true), [
+    'S3_SECRET_ACCESS_KEY must not reuse another production secret',
+  ])
+})
+
+test('rejects placeholder S3 configuration values', () => {
+  assert.deepEqual(getProductionEnvironmentErrors({
+    ...validEnvironment,
+    S3_BUCKET: 'compass-media',
+    S3_REGION: 'eu-west-1',
+    S3_ACCESS_KEY_ID: 'replace-with-access-key',
+    S3_SECRET_ACCESS_KEY: 's3-secret-credential-distinct-0123456789',
+  }, true), [
+    'S3 configuration must not contain placeholder values',
+  ])
+})
+
+test('rejects one-time bootstrap credentials left in production runtime', () => {
+  assert.deepEqual(getProductionEnvironmentErrors({
+    ...validEnvironment,
+    BOOTSTRAP_ADMIN_EMAIL: 'admin@compass.com',
+    BOOTSTRAP_ADMIN_PASSWORD: 'a-temporary-bootstrap-secret-with-sufficient-length',
+  }, true), [
+    'BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD must not remain in the production application environment',
   ])
 })
