@@ -1,4 +1,3 @@
-import config from '../src/payload.config'
 import { getPayload } from 'payload'
 import { bootstrapInitialAdministrator } from '../src/lib/bootstrap-admin'
 
@@ -18,6 +17,7 @@ delete process.env.BOOTSTRAP_ADMIN_PASSWORD
 let payload: Awaited<ReturnType<typeof getPayload>> | undefined
 
 try {
+  const { default: config } = await import('../src/payload.config')
   payload = await getPayload({ config })
   const created = await bootstrapInitialAdministrator({
     environment: bootstrapEnvironment,
