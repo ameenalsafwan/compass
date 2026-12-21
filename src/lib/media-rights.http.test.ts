@@ -575,6 +575,62 @@ test('media rights are enforced through the Payload REST handlers', async () => 
       'Failed image processing before persistence must not leave a partial file on disk',
     )
 
+    const afterChangeFailureFilename = `after-change-failure-${suffix}.png`
+    const afterChangeFailureMarker = `after-change-failure-${suffix}`
+    const mediaAfterChangeHooks = mediaCollection.hooks.afterChange
+    const originalAfterChangeHookCount = mediaAfterChangeHooks.length
+    const afterChangeFailureHook: (typeof mediaAfterChangeHooks)[number] = async ({ doc }) => {
+      if (typeof doc.filename === 'string' && doc.filename.includes(afterChangeFailureMarker)) {
+        throw new Error('Synthetic afterChange failure for media upload compensation test.')
+      }
+      return doc
+    }
+    const afterChangeFailureForm = new FormData()
+    afterChangeFailureForm.append(
+      'file',
+      new File([Uint8Array.from(png)], afterChangeFailureFilename, { type: 'image/png' }),
+    )
+    afterChangeFailureForm.append(
+      '_payload',
+      JSON.stringify({
+        rightsHolder: 'Compass integration test',
+        licenseName: 'Test license',
+        licenseEvidence: 'Synthetic post-write failure fixture',
+        rightsVerified: false,
+      }),
+    )
+    mediaAfterChangeHooks.push(afterChangeFailureHook)
+    let afterChangeFailureUpload: Response
+    try {
+      afterChangeFailureUpload = await invoke('POST', 'media', {
+        method: 'POST',
+        headers: { authorization: `JWT ${tokens.get('publisher')!}` },
+        body: afterChangeFailureForm,
+      })
+    } finally {
+      mediaAfterChangeHooks.splice(originalAfterChangeHookCount)
+    }
+    assert.equal(
+      afterChangeFailureUpload.status,
+      500,
+      `Expected the injected afterChange failure to roll back: ${await afterChangeFailureUpload.clone().text()}`,
+    )
+    const afterChangeFailureRecord = await payload.find({
+      collection: 'media',
+      where: { filename: { equals: afterChangeFailureFilename } },
+      limit: 1,
+      overrideAccess: true,
+    })
+    assert.equal(
+      afterChangeFailureRecord.totalDocs,
+      0,
+      'A failed afterChange hook must roll back the media record',
+    )
+    await assert.rejects(
+      access(resolve(mediaCollection.upload.staticDir!, afterChangeFailureFilename)),
+      'A failed afterChange hook must remove the already-written local media file',
+    )
+
     const spoofedDate = '2001-01-01T00:00:00.000Z'
 
     const validSourceMedia = await uploadMedia(
