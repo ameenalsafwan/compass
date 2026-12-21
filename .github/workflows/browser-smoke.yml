@@ -8,6 +8,7 @@ on:
       - 'src/lib/security-headers.ts'
       - 'src/lib/runtime-env.ts'
       - 'scripts/bootstrap-admin.ts'
+      - 'scripts/prepare-e2e-schema.ts'
       - 'src/lib/image-srcset.ts'
       - 'src/payload.config.ts'
       - 'playwright.config.ts'
@@ -89,6 +90,9 @@ jobs:
             echo "CRON_SECRET=$cron_secret"
             echo "E2E_ADMIN_PASSWORD=$admin_password"
           } >> "$GITHUB_ENV"
+
+      - name: Prepare isolated E2E database schema
+        run: NODE_ENV=development E2E_SCHEMA_PUSH=1 pnpm prepare:e2e-schema
 
       - name: Bootstrap isolated E2E administrator
         env:
