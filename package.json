@@ -17,7 +17,8 @@
     "backup:create": "tsx scripts/backup-restore.ts backup",
     "backup:restore": "tsx scripts/backup-restore.ts restore",
     "db:migrate": "payload migrate",
-    "db:migrate:status": "payload migrate:status"
+    "db:migrate:status": "payload migrate:status",
+    "db:migration-upgrade:verify": "tsx scripts/verify-postgres-migration-upgrade.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.97.0",
