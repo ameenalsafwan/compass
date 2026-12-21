@@ -71,6 +71,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Generate Payload admin import map
+        run: pnpm generate:importmap && cat 'src/app/(payload)/admin/importMap.js'
+
       - name: Generate ephemeral application and E2E secrets
         shell: bash
         run: |
