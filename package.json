@@ -47,6 +47,9 @@
       "happy-dom": "21.0.4",
       "dompurify": "3.5.0",
       "@esbuild-kit/core-utils>esbuild": "0.25.12"
+    },
+    "patchedDependencies": {
+      "payload@3.97.0": "patches/payload@3.97.0.patch"
     }
   },
   "packageManager": "pnpm@10.34.10"
