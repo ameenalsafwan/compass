@@ -15,23 +15,6 @@ const bootstrapEnvironment = {
 delete process.env.BOOTSTRAP_ADMIN_EMAIL
 delete process.env.BOOTSTRAP_ADMIN_PASSWORD
 
-const credentials = (() => {
-  try {
-    return assertBootstrapCredentials(bootstrapEnvironment)
-  } finally {
-    bootstrapEnvironment.BOOTSTRAP_ADMIN_EMAIL = undefined
-    bootstrapEnvironment.BOOTSTRAP_ADMIN_PASSWORD = undefined
-    bootstrapEnvironment.PAYLOAD_SECRET = undefined
-    bootstrapEnvironment.CRON_SECRET = undefined
-    bootstrapEnvironment.POSTGRES_PASSWORD = undefined
-    bootstrapEnvironment.S3_SECRET_ACCESS_KEY = undefined
-    bootstrapEnvironment.DATABASE_URL = undefined
-  }
-})()
-const email = credentials.email
-let password = credentials.password
-credentials.password = ''
-
 let payload: Awaited<ReturnType<typeof getPayload>> | undefined
 
 try {
@@ -45,19 +28,34 @@ try {
   if (existing.totalDocs > 0) {
     console.log('A staff user already exists. No bootstrap account was created.')
   } else {
-    await payload.create({
-      collection: 'staff-users',
-      data: {
-        email,
-        password,
-        name: 'COMPASS Administrator',
-        role: 'administrator',
-      },
-      overrideAccess: true,
-    })
-    console.log('Initial COMPASS administrator created.')
+    const credentials = assertBootstrapCredentials(bootstrapEnvironment)
+    const email = credentials.email
+    let password = credentials.password
+    credentials.password = ''
+
+    try {
+      await payload.create({
+        collection: 'staff-users',
+        data: {
+          email,
+          password,
+          name: 'COMPASS Administrator',
+          role: 'administrator',
+        },
+        overrideAccess: true,
+      })
+      console.log('Initial COMPASS administrator created.')
+    } finally {
+      password = ''
+    }
   }
 } finally {
-  password = ''
+  bootstrapEnvironment.BOOTSTRAP_ADMIN_EMAIL = undefined
+  bootstrapEnvironment.BOOTSTRAP_ADMIN_PASSWORD = undefined
+  bootstrapEnvironment.PAYLOAD_SECRET = undefined
+  bootstrapEnvironment.CRON_SECRET = undefined
+  bootstrapEnvironment.POSTGRES_PASSWORD = undefined
+  bootstrapEnvironment.S3_SECRET_ACCESS_KEY = undefined
+  bootstrapEnvironment.DATABASE_URL = undefined
   await payload?.destroy()
 }
