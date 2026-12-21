@@ -120,6 +120,44 @@ async function main(): Promise<void> {
       /different database from DATABASE_URL/,
     )
 
+    await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      "CREATE TABLE restore_sentinel (id integer PRIMARY KEY, marker text NOT NULL); INSERT INTO restore_sentinel (id, marker) VALUES (1, 'must-survive-rejected-restore')",
+    ], target.env)
+    await assert.rejects(
+      restoreBackup({
+        backupEncryptionKey: encryptionKey,
+        backupFile,
+        confirmIsolatedTarget: true,
+        restoreDatabaseUrl: targetUrl.toString(),
+        restoreRoot: path.join(temporaryDirectory, 'non-empty-restore'),
+      }),
+      /Restore target database must be empty/,
+    )
+    const sentinel = await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--tuples-only',
+      '--no-align',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      'SELECT marker FROM restore_sentinel WHERE id = 1',
+    ], target.env)
+    assert.equal(sentinel.stdout.trim(), 'must-survive-rejected-restore')
+    await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      'DROP TABLE restore_sentinel',
+    ], target.env)
+
     const restored = await restoreBackup({
       backupEncryptionKey: encryptionKey,
       backupFile,
