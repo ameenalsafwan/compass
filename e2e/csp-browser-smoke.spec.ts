@@ -40,7 +40,7 @@ const browserAPI = async (
   page: Page,
   method: string,
   path: string,
-  data?: unknown,
+  data?: Record<string, unknown>,
 ): Promise<APIResult> =>
   page.evaluate(
     async ({ requestMethod, requestPath, requestData }) => {
@@ -177,9 +177,14 @@ test('admin login, editor navigation, media upload, and public article rendering
 
     const uploaded = await uploadResponsePromise
     expect([200, 201]).toContain(uploaded.status())
-    const uploadBody = (await uploaded.json()) as { doc?: { id?: string | number; filename?: string } }
-    mediaId = uploadBody.doc?.id
-    mediaFilename = uploadBody.doc?.filename
+    const uploadPayload = (await uploaded.json()) as {
+      doc?: { id?: string | number; filename?: string }
+      id?: string | number
+      filename?: string
+    }
+    const uploadedDoc = uploadPayload.doc ?? uploadPayload
+    mediaId = uploadedDoc.id
+    mediaFilename = uploadedDoc.filename
     expect(mediaId).toBeDefined()
     expect(mediaFilename).toBeTruthy()
     await assertNoCSPViolations(page)
@@ -264,7 +269,10 @@ test('admin login, editor navigation, media upload, and public article rendering
     expect(imageSource).toBeTruthy()
     expect(new URL(imageSource!, baseURL).origin).toBe(baseOrigin)
 
-    await page.evaluate(() => document.fonts.ready)
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      return document.fonts.status
+    })
     await assertNoCSPViolations(page)
 
     expect(fontRequests).toContain('https://fonts.googleapis.com')
