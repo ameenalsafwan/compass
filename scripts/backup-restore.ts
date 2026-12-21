@@ -146,6 +146,7 @@ async function archiveDirectory(sourceDirectory: string, archivePath: string): P
 
   try {
     await runCommand('tar', ['-czf', archivePath, '-C', directory, '.'])
+    await validateArchiveEntries(archivePath)
   } finally {
     if (temporaryEmptyDirectory) {
       await rm(temporaryEmptyDirectory, { recursive: true, force: true })
@@ -179,6 +180,17 @@ function assertLocalStorageOnly(): void {
       'This backup command supports local media only. S3 configuration is present; refusing to create an incomplete backup.',
     )
   }
+}
+
+function databaseIdentity(databaseUrl: string): string {
+  const url = new URL(databaseUrl)
+  return [
+    url.protocol,
+    url.hostname.toLowerCase(),
+    url.port || '5432',
+    decodeURIComponent(url.username),
+    decodeURIComponent(url.pathname.replace(/^\\//, '')),
+  ].join('|')
 }
 
 async function ensureDirectoryDoesNotExist(directory: string): Promise<void> {
@@ -326,6 +338,12 @@ export async function restoreBackup(options: {
 }): Promise<{ manifest: BackupManifest; restoreRoot: string }> {
   if (!options.confirmIsolatedTarget) {
     throw new Error('Set RESTORE_CONFIRM_ISOLATED_TARGET=YES only for a disposable isolated database.')
+  }
+  if (
+    process.env.DATABASE_URL &&
+    databaseIdentity(options.restoreDatabaseUrl) === databaseIdentity(process.env.DATABASE_URL)
+  ) {
+    throw new Error('Restore target must be a different database from DATABASE_URL.')
   }
 
   const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'compass-restore-'))
