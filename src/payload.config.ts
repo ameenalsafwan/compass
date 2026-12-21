@@ -16,6 +16,7 @@ import { assertProductionEnvironment } from './lib/runtime-env'
 import { uploadPolicy } from './lib/upload-policy'
 import { cleanupFailedMediaUpload } from './lib/media-upload-compensation'
 import { monitorStaffLoginFailure } from './lib/staff-login-failure-monitor'
+import { cleanupCloudStorageObjectTask } from './jobs/cleanupCloudStorageObject'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -77,7 +78,8 @@ export default buildConfig({
         return Boolean(secret && req.headers.get('authorization') === `Bearer ${secret}`)
       },
     },
-    tasks: [],
+    enableConcurrencyControl: true,
+    tasks: [cleanupCloudStorageObjectTask],
   },
   localization: {
     locales: ['ar', 'en'],
