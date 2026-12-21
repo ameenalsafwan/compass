@@ -61,7 +61,7 @@ Do not prefix secret variables with `NEXT_PUBLIC_`. Next.js public-prefixed vari
 3. Store secrets in the approved runtime secret store or deployment platform's protected secret facility; grant access only to the services and operators that need them.
 4. Confirm production configuration contains no development defaults, placeholders, empty required secrets, or shared credentials.
 5. Provision the first administrator through a controlled, audited operation. Do not include bootstrap credentials in container images, source control, CI artifacts, or routine application runtime configuration.
-6. Remove the bootstrap credential from the provisioning environment after use and rotate/reset the initial administrator credential according to the approved identity process.
+6. The bootstrap script clears both bootstrap variables from its process environment and clears its local password variable in `finally`; remove the credentials from the provisioning environment/secret store after use and rotate/reset the initial administrator credential according to the approved identity process.
 
 ### Rotation and revocation
 
@@ -122,3 +122,4 @@ The repository does not establish the hosting provider, secret manager, identity
 | 2026-12-20 | Added fail-fast validation for required production database, Payload secret, and public-origin configuration; development remains unaffected. |
 
 | 2026-12-20 | Required a strong Cron secret, HTTPS-only public origin, and complete optional S3 configuration with HTTPS custom endpoints. |
+| 2026-12-21 | Hardened one-time administrator bootstrap: reject reserved example emails, placeholder/short passwords, and reuse of Payload/Cron/database/S3 secrets; clear bootstrap environment values before connecting and clear the local password in `finally`. |
