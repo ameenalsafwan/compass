@@ -17,10 +17,12 @@ const contextKey = '__compassMediaUploadCompensation'
 function makeRequest({
   transactionID = 'tx-media-upload',
   noTransaction = false,
+  contentType = 'multipart/form-data; boundary=test',
   queueError,
 }: {
   transactionID?: string
   noTransaction?: boolean
+  contentType?: string
   queueError?: Error
 } = {}) {
   const queued: unknown[] = []
@@ -29,7 +31,7 @@ function makeRequest({
   let nextJobId = 0
   const req = {
     file: { name: 'upload.bin' },
-    headers: { get: (name: string) => name === 'content-type' ? 'multipart/form-data; boundary=test' : null },
+    headers: { get: (name: string) => name === 'content-type' ? contentType : null },
     transactionID: noTransaction ? undefined : transactionID,
     context: {},
     payload: {
@@ -95,6 +97,22 @@ test('queues cleanup jobs for original and generated sizes before local file wri
   assert.deepEqual(
     queued.map((args) => (args as { input: { filename: string } }).input.filename).sort(),
     ['article-card.png', 'article-wide.png', 'article.png'],
+  )
+})
+
+test('queues cleanup jobs for Payload Local API file requests without multipart headers', async () => {
+  const { req, queued } = makeRequest({ contentType: 'application/json' })
+
+  await captureMediaUploadForCompensation({
+    collection,
+    data: { filename: 'local-api-image.png' },
+    req,
+  })
+
+  assert.equal(queued.length, 1)
+  assert.equal(
+    (queued[0] as { input: { filename: string } }).input.filename,
+    'local-api-image.png',
   )
 })
 
