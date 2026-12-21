@@ -13,7 +13,9 @@
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "payload": "payload",
     "test": "node --import tsx --test src/*/*.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "backup:create": "tsx scripts/backup-restore.ts backup",
+    "backup:restore": "tsx scripts/backup-restore.ts restore"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.97.0",
