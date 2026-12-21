@@ -179,7 +179,7 @@ test('admin login, editor navigation, media upload, and public article rendering
       mimeType: 'image/png',
       buffer: imageBuffer,
     })
-    await page.getByRole('button', { name: /^save$/i }).first().click()
+    await page.getByRole('button', { name: /save/i }).first().click()
 
     const uploaded = await uploadResponsePromise
     expect([200, 201]).toContain(uploaded.status())
