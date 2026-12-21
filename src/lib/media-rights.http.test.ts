@@ -705,6 +705,48 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     assert.equal(editorMedia.rightsVerified, false)
     assert.equal(editorMedia.rightsReviewedAt ?? null, null)
 
+    const reviewerUploadForm = new FormData()
+    const reviewerUploadBytes = Uint8Array.from(png)
+    reviewerUploadForm.append(
+      'file',
+      new File([reviewerUploadBytes.buffer as ArrayBuffer], 'reviewer-rights-test.png', {
+        type: 'image/png',
+      }),
+    )
+    reviewerUploadForm.append(
+      '_payload',
+      JSON.stringify({
+        rightsHolder: 'Compass integration test',
+        licenseName: 'Test license',
+        licenseEvidence: 'Synthetic fixture for automated REST testing',
+        rightsVerified: true,
+        rightsReviewedAt: spoofedDate,
+      }),
+    )
+    const reviewerUpload = await invoke('POST', 'media', {
+      method: 'POST',
+      headers: { authorization: `JWT ${tokens.get('reviewer')!}` },
+      body: reviewerUploadForm,
+    })
+    assert.equal(reviewerUpload.status, 403, await reviewerUpload.clone().text())
+
+    const reviewerUpdate = await jsonRequest(
+      'PATCH',
+      `media/${editorMedia.id}`,
+      tokens.get('reviewer')!,
+      { rightsVerified: true, rightsReviewedAt: spoofedDate },
+    )
+    assert.equal(reviewerUpdate.status, 403, await reviewerUpdate.clone().text())
+
+    const unchangedEditorMedia = await invoke('GET', `media/${editorMedia.id}`, {
+      method: 'GET',
+      headers: { authorization: `JWT ${tokens.get('administrator')!}` },
+    })
+    assert.equal(unchangedEditorMedia.status, 200, await unchangedEditorMedia.clone().text())
+    const unchangedEditorDoc = await responseDocument(unchangedEditorMedia)
+    assert.equal(unchangedEditorDoc.rightsVerified, false)
+    assert.equal(unchangedEditorDoc.rightsReviewedAt ?? null, null)
+
     const editorUpdate = await jsonRequest(
       'PATCH',
       `media/${editorMedia.id}`,
@@ -757,9 +799,10 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     assert.equal(reverifiedDoc.rightsVerified, true)
     assert.ok(reverifiedDoc.rightsReviewedAt)
 
-    const adminMedia = await uploadMedia(tokens.get('administrator')!, false, spoofedDate)
-    assert.equal(adminMedia.rightsVerified, false)
-    assert.equal(adminMedia.rightsReviewedAt ?? null, null)
+    const adminMedia = await uploadMedia(tokens.get('administrator')!, true, spoofedDate)
+    assert.equal(adminMedia.rightsVerified, true)
+    assert.ok(adminMedia.rightsReviewedAt)
+    assert.notEqual(adminMedia.rightsReviewedAt, spoofedDate)
 
     const adminVerification = await jsonRequest(
       'PATCH',
