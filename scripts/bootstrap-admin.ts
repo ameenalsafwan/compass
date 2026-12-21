@@ -3,17 +3,29 @@ import { getPayload } from 'payload'
 import { assertBootstrapCredentials } from '../src/lib/runtime-env'
 
 const bootstrapEnvironment = {
-  ...process.env,
   BOOTSTRAP_ADMIN_EMAIL: process.env.BOOTSTRAP_ADMIN_EMAIL,
   BOOTSTRAP_ADMIN_PASSWORD: process.env.BOOTSTRAP_ADMIN_PASSWORD,
+  PAYLOAD_SECRET: process.env.PAYLOAD_SECRET,
+  CRON_SECRET: process.env.CRON_SECRET,
+  POSTGRES_PASSWORD: process.env.POSTGRES_PASSWORD,
+  S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY,
+  DATABASE_URL: process.env.DATABASE_URL,
 }
 
 delete process.env.BOOTSTRAP_ADMIN_EMAIL
 delete process.env.BOOTSTRAP_ADMIN_PASSWORD
 
-const credentials = assertBootstrapCredentials(bootstrapEnvironment)
+const credentials = (() => {
+  try {
+    return assertBootstrapCredentials(bootstrapEnvironment)
+  } finally {
+    bootstrapEnvironment.BOOTSTRAP_ADMIN_EMAIL = undefined
+    bootstrapEnvironment.BOOTSTRAP_ADMIN_PASSWORD = undefined
+  }
+})()
 const email = credentials.email
 let password = credentials.password
+credentials.password = ''
 
 let payload: Awaited<ReturnType<typeof getPayload>> | undefined
 
