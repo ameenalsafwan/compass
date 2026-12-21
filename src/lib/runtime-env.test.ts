@@ -121,6 +121,13 @@ test('accepts a unique long bootstrap password and a non-placeholder email', () 
 
 test('rejects example bootstrap emails, placeholder passwords, and reused secrets', () => {
   assert.deepEqual(getBootstrapCredentialErrors({
+    BOOTSTRAP_ADMIN_EMAIL: 'admin@compass.test',
+    BOOTSTRAP_ADMIN_PASSWORD: 'a-unique-bootstrap-password-with-strong-randomness-0123456789',
+  }), [
+    'BOOTSTRAP_ADMIN_EMAIL must not use a reserved example domain',
+  ])
+
+  assert.deepEqual(getBootstrapCredentialErrors({
     BOOTSTRAP_ADMIN_EMAIL: 'admin@example.com',
     BOOTSTRAP_ADMIN_PASSWORD: 'replace-with-a-unique-strong-password',
   }), [
