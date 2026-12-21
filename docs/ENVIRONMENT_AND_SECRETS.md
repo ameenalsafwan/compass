@@ -59,7 +59,7 @@ Do not prefix secret variables with `NEXT_PUBLIC_`. Next.js public-prefixed vari
 - The optional S3 plugin is enabled only when bucket, region, access key ID, and secret access key are all present. A custom endpoint is optional.
 - The job access check allows administrator/publisher roles or an exact `Authorization: Bearer <CRON_SECRET>` match. The secret must be protected and the endpoint must be reachable only through the intended operational path.
 - The bootstrap script refuses to create another initial administrator when any staff user already exists. It reads the initial email/password from environment variables and does not print their values.
-- The bootstrap script is a provisioning utility, not a recurring account-management mechanism. Its execution environment and credentials still require operational controls.
+- The bootstrap script is a provisioning utility, not a recurring account-management mechanism. It removes the one-time email/password variables before dynamically importing the Payload config; production runtime validation rejects those variables if they remain in the application environment.
 
 ## 4. Required lifecycle
 
@@ -91,7 +91,7 @@ Do not prefix secret variables with `NEXT_PUBLIC_`. Next.js public-prefixed vari
 
 ## 5. Runtime enforcement and deployment gate
 
-The Payload configuration now validates production-critical configuration at startup/build configuration time. In production mode, missing or malformed `DATABASE_URL`, weak or missing `PAYLOAD_SECRET` and `CRON_SECRET`, a non-HTTPS or malformed `NEXT_PUBLIC_SERVER_URL`, and incomplete or insecure optional S3 configuration cause a clear startup/configuration error. Error messages identify variable names and requirements only; they never print supplied values. Development mode remains permissive so local setup can use the documented development defaults. This guard does not prove that credentials are valid against the provider, that TLS/network boundaries are configured, or that a secret manager exists.
+The Payload configuration now validates production-critical configuration at startup/build configuration time. In production mode, missing or malformed `DATABASE_URL`, local/placeholder database passwords, weak or missing `PAYLOAD_SECRET` and `CRON_SECRET`, reused Payload/Cron/database/S3 secrets, lingering bootstrap credentials, a non-HTTPS or malformed `NEXT_PUBLIC_SERVER_URL`, and incomplete or placeholder optional S3 configuration cause a clear startup/configuration error. Error messages identify variable names and requirements only; they never print supplied values. Development mode remains permissive so local setup can use the documented development defaults. This guard does not prove that credentials are valid against the provider, that TLS/network boundaries are configured, or that a secret manager exists.
 
 
 A production deployment must not be considered ready until all of the following are demonstrated:
@@ -160,3 +160,8 @@ The initial administrator bootstrap flow validates its credentials before accoun
 |---|---|
 | 2026-12-21 | Documented bootstrap credential validation, secret non-reuse, reserved email-domain rejection, repeatable no-op behavior after first account creation, and best-effort reference clearing. |
 | 2026-12-21 | Added the independent backup encryption key and isolated restore connection to the environment inventory; no production key store or rotation policy is selected. |
+
+
+## 6. Additional production runtime checks — 2026-12-21
+
+Production validation rejects the local Compose database password and recognized placeholder database/S3 values. It also rejects reuse among `PAYLOAD_SECRET`, `CRON_SECRET`, the database password, and `S3_SECRET_ACCESS_KEY`. One-time `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` values must not remain in the application runtime. The bootstrap utility removes them before dynamically importing `src/payload.config`; the provisioning command remains the only process that receives those one-time values.
