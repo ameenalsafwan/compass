@@ -101,6 +101,8 @@ test('waits for all cloud uploads and compensates attempted objects after a sibl
   })
   const deleteCalls: DeleteCall[] = []
   const { req, updates, logs, originalUpdate } = makeRequest()
+  // Simulate two concurrent HTTP requests sharing the Payload instance.
+  const concurrentReq = { ...req, payload: req.payload }
   const adapter = {
     handleUpload: async ({ file }: { file: { filename: string } }) => {
       if (file.filename === 'original.png') {
@@ -139,14 +141,20 @@ test('waits for all cloud uploads and compensates attempted objects after a sibl
     await new Promise<void>((resolveTurn) => setImmediate(resolveTurn))
     assert.equal(settled, false)
     assert.equal(deleteCalls.length, 0)
+    // A separate request using the same Payload instance must not observe
+    // this request's pending upload error or its guarded update function.
+    await concurrentReq.payload.update({ id: 'unrelated-record' })
+    assert.equal(concurrentReq.payload.update, originalUpdate)
     releaseSlowUpload()
     await assert.rejects(promise, /controlled cloud upload failure/)
   } finally {
     releaseSlowUpload()
   }
 
-  assert.equal(updates.length, 0)
+  assert.equal(updates.length, 1)
+  assert.deepEqual(updates[0], { id: 'unrelated-record' })
   assert.equal(req.payload.update, originalUpdate)
+  assert.equal(concurrentReq.payload.update, originalUpdate)
   assert.equal(deleteCalls.length, 3)
   assert.deepEqual(
     deleteCalls.map((call) => call.filename).sort(),
@@ -171,9 +179,9 @@ test('compensates new cloud objects when metadata persistence fails without dele
     },
   }
   const previousDoc = {
-    ...makeDoc(),
+    ...makeDoc('old.png'),
     sizes: {
-      card: { filename: 'original-card.png', mimeType: 'image/png' },
+      card: { filename: 'old-card.png', mimeType: 'image/png' },
     },
   }
 
@@ -184,9 +192,32 @@ test('compensates new cloud objects when metadata persistence fails without dele
 
   assert.equal(updates.length, 1)
   assert.deepEqual(
-    deleteCalls.map((call) => call.filename),
-    ['original-wide.png'],
+    deleteCalls.map((call) => call.filename).sort(),
+    ['original-card.png', 'original-wide.png', 'original.png'],
   )
+})
+
+test('refuses to overwrite cloud objects still referenced by the previous document', async () => {
+  const uploadCalls: string[] = []
+  const deleteCalls: DeleteCall[] = []
+  const { req } = makeRequest()
+  const adapter = {
+    handleUpload: async ({ file }: { file: { filename: string } }) => {
+      uploadCalls.push(file.filename)
+      return { objectId: file.filename }
+    },
+    handleDelete: async ({ filename, storageFilePath }: DeleteCall) => {
+      deleteCalls.push({ filename, storageFilePath })
+    },
+  }
+
+  await assert.rejects(
+    makeHook(adapter, req, 'update', makeDoc()),
+    /would overwrite an object still referenced by the previous document/,
+  )
+
+  assert.deepEqual(uploadCalls, [])
+  assert.deepEqual(deleteCalls, [])
 })
 
 test('does not delete new objects when deleting previous objects fails during an update', async () => {
