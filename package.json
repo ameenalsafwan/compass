@@ -12,7 +12,8 @@
     "generate:importmap": "payload generate:importmap",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "payload": "payload",
-    "test": "node --import tsx --test src/*/*.test.ts"
+    "test": "node --import tsx --test src/*/*.test.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.97.0",
@@ -27,6 +28,7 @@
     "sharp": "0.35.6"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@types/node": "^26.0.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
