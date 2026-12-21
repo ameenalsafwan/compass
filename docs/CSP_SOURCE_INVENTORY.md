@@ -65,17 +65,11 @@ Reference: [Next.js App Router — Content Security Policy (v16.5.3 documentatio
 
 ## Next implementation step
 
-Use Playwright with Chromium for browser-level smoke coverage of:
-1. Admin login.
-2. Navigation to the Articles editor.
-3. Media upload and save through the admin UI.
-4. Public article rendering with its uploaded media.
-
-Capture browser console errors, failed requests, and `securitypolicyviolation` events while asserting the current baseline header. This validates the current application before a separate, reviewed report-only candidate is considered. The smoke suite does not itself prove that a stricter `script-src` is safe.
+Keep the Playwright/Chromium browser smoke suite enabled on relevant pull requests and `main`. It exercises staff admin login, Articles editor navigation, Media upload with rights metadata, article approval/publication, and public article rendering with the uploaded image. It captures browser console errors, page errors, same-origin request failures, server errors, and `securitypolicyviolation` events while asserting the current baseline header. The suite is a regression guard for the existing policy, not evidence that a stricter `script-src` or `style-src` is safe.
 
 ## Browser smoke implementation
 
-A Playwright 1.66.1 / Chromium suite is added in `playwright.config.ts` and `e2e/csp-browser-smoke.spec.ts`, with a dedicated PostgreSQL-backed workflow at `.github/workflows/browser-smoke.yml`. It exercises admin login, Articles editor navigation, Media upload with rights metadata, and public article rendering with the uploaded image. It asserts the current CSP header, records Google Fonts origins, checks the media origin, and captures `securitypolicyviolation`, same-origin request failures, server errors, and page errors. It also verifies the inline JSON-LD block is present. CI validation is pending for this change.
+A Playwright 1.66.1 / Chromium suite is added in `playwright.config.ts` and `e2e/csp-browser-smoke.spec.ts`, with a dedicated PostgreSQL-backed workflow at `.github/workflows/browser-smoke.yml`. It exercises admin login, Articles editor navigation, Media upload with rights metadata, and public article rendering with the uploaded image. It asserts the current CSP header, records Google Fonts origins, checks the media origin, captures `securitypolicyviolation`, browser `console.error`, page errors, same-origin request failures, and server errors, and verifies the inline JSON-LD block. The dedicated Browser smoke workflow passed on main commit `80be4928298cb451529b2661d4e2dd556bf8f470` (run `50734487532`) with no CSP violations or browser/request errors.
 
 This establishes compatibility evidence for the current baseline; it does not prove that a stricter `script-src` or `style-src` is safe.
 
