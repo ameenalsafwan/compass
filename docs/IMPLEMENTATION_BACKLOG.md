@@ -274,4 +274,4 @@
 
 - 2026-12-21 | أضيف Playwright 1.66.1 وChromium browser smoke workflow يغطي admin login، Articles editor، Media upload وحقوقه، ونشر/عرض مقال عام بصورته. الاختبار يثبت CSP baseline ويلتقط CSP violations وconsole/page errors وsame-origin failures وGoogle Fonts وJSON-LD. اجتازت Application CI وDocumentation validation وSecret scanning وBrowser smoke على الرأس e14a52b5c621cce94f96b3a712f54ebac72f6061؛ تشديد CSP وreport-only ما زالا مؤجلين.
 - 2026-12-21 | توسع حارس الإنتاج لرفض placeholders وإعادة استخدام أسرار قاعدة البيانات وS3، ومنع بقاء متغيرات bootstrap في عملية التطبيق؛ أمر bootstrap يحذفها قبل تحميل Payload config. |
-- 2026-12-21 | أُضيف تحضير schema معزول لاختبار E2E بشروط CI وloopback فقط؛ لا يستبدل ذلك ملفات migrations الإنتاجية، وهي غير موجودة حالياً ويجب إضافتها قبل النشر. |
+- 2026-12-21 | أُضيف تحضير schema معزول لاختبار E2E بشروط CI وloopback فقط؛ لا يستبدل ذلك ملفات migrations الإنتاجية، وهي غير موجودة حالياً ويجب إضافتها قبل النشر؛ يتتبع Issue #94 هذا العمل. |
