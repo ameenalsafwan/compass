@@ -129,6 +129,18 @@ async function digestFile(filePath: string): Promise<FileDigest> {
   return { bytes, sha256: hash.digest('hex') }
 }
 
+async function requireDirectory(sourceDirectory: string, variableName: string): Promise<void> {
+  const info = await lstat(sourceDirectory).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error(`${variableName} must point to an existing directory; create an empty directory if there are no files to back up.`)
+    }
+    throw error
+  })
+  if (!info.isDirectory() || info.isSymbolicLink()) {
+    throw new Error(`${variableName} must point to a regular directory.`)
+  }
+}
+
 async function archiveDirectory(sourceDirectory: string, archivePath: string): Promise<void> {
   let directory = sourceDirectory
   let temporaryEmptyDirectory: string | undefined
@@ -254,6 +266,7 @@ export async function createBackup(options: {
 
   try {
     await mkdir(bundleDirectory)
+    await requireDirectory(options.mediaDirectory, 'MEDIA_DIR')
     const connection = parsePgConnection(options.databaseUrl)
     const [dumpVersionResult, serverVersionResult] = await Promise.all([
       runCommand('pg_dump', ['--version']),
