@@ -21,6 +21,11 @@ const credentials = (() => {
   } finally {
     bootstrapEnvironment.BOOTSTRAP_ADMIN_EMAIL = undefined
     bootstrapEnvironment.BOOTSTRAP_ADMIN_PASSWORD = undefined
+    bootstrapEnvironment.PAYLOAD_SECRET = undefined
+    bootstrapEnvironment.CRON_SECRET = undefined
+    bootstrapEnvironment.POSTGRES_PASSWORD = undefined
+    bootstrapEnvironment.S3_SECRET_ACCESS_KEY = undefined
+    bootstrapEnvironment.DATABASE_URL = undefined
   }
 })()
 const email = credentials.email
