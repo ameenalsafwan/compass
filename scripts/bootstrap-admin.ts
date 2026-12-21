@@ -1,16 +1,22 @@
 import config from '../src/payload.config'
 import { getPayload } from 'payload'
+import { assertBootstrapCredentials } from '../src/lib/runtime-env'
 
-const email = process.env.BOOTSTRAP_ADMIN_EMAIL
-const password = process.env.BOOTSTRAP_ADMIN_PASSWORD
+const credentials = assertBootstrapCredentials({
+  ...process.env,
+  BOOTSTRAP_ADMIN_EMAIL: process.env.BOOTSTRAP_ADMIN_EMAIL,
+  BOOTSTRAP_ADMIN_PASSWORD: process.env.BOOTSTRAP_ADMIN_PASSWORD,
+})
+const email = credentials.email
+let password = credentials.password
 
-if (!email || !password) {
-  throw new Error('BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD are required.')
-}
+delete process.env.BOOTSTRAP_ADMIN_EMAIL
+delete process.env.BOOTSTRAP_ADMIN_PASSWORD
 
-const payload = await getPayload({ config })
+let payload: Awaited<ReturnType<typeof getPayload>> | undefined
 
 try {
+  payload = await getPayload({ config })
   const existing = await payload.find({
     collection: 'staff-users',
     limit: 1,
@@ -33,5 +39,6 @@ try {
     console.log('Initial COMPASS administrator created.')
   }
 } finally {
-  await payload.destroy()
+  password = ''
+  await payload?.destroy()
 }
