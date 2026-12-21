@@ -41,8 +41,9 @@ const browserAPI = async (
   method: string,
   path: string,
   data?: Record<string, unknown>,
-): Promise<APIResult> =>
-  page.evaluate(
+): Promise<APIResult> => {
+  const requestBody = data === undefined ? undefined : JSON.stringify(data)
+  return page.evaluate(
     async ({ requestMethod, requestPath, requestBody }) => {
       const response = await fetch(requestPath, {
         method: requestMethod,
@@ -59,8 +60,9 @@ const browserAPI = async (
       }
       return { status: response.status, body }
     },
-    { requestMethod: method, requestPath: path, requestBody: data === undefined ? undefined : JSON.stringify(data) },
+    { requestMethod: method, requestPath: path, requestBody },
   )
+}
 
 test('admin login, editor navigation, media upload, and public article rendering respect the current CSP baseline', async ({
   page,
