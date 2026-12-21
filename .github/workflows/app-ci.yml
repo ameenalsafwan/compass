@@ -56,6 +56,25 @@ jobs:
           NODE_ENV: production
         run: pnpm db:migrate && pnpm db:migrate:status
 
+      - name: Generate and validate an in-place migration upgrade
+        if: github.head_ref == 'feat/postgres-initial-migration'
+        env:
+          NODE_ENV: production
+          BOOTSTRAP_ADMIN_EMAIL: migration-upgrade-admin@compass.com
+        run: |
+          admin_password="$(openssl rand -hex 32)"
+          echo "::add-mask::$admin_password"
+          BOOTSTRAP_ADMIN_PASSWORD="$admin_password" pnpm bootstrap:admin
+          pnpm payload migrate:create articles_status_published_at_index --force-accept-warning
+          for file in src/migrations/*articles_status_published_at_index*; do
+            echo "----- $file -----"
+            cat "$file"
+          done
+          pnpm db:migrate
+          pnpm db:migrate:status
+          BOOTSTRAP_ADMIN_PASSWORD="$admin_password" pnpm bootstrap:admin | tee /tmp/upgrade-bootstrap.log
+          grep -q "A staff user already exists" /tmp/upgrade-bootstrap.log
+
       - name: Audit production dependencies
         run: |
           pnpm audit --prod --json --audit-level moderate > audit-report.json || test "$?" -eq 1
