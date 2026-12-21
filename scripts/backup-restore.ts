@@ -244,7 +244,8 @@ export async function createBackup(options: {
 }): Promise<{ bytes: number; manifest: BackupManifest; outputFile: string }> {
   assertLocalStorageOnly()
 
-  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'compass-backup-'))
+  const temporaryRoot = process.env.BACKUP_TMP_DIR || tmpdir()
+  const temporaryDirectory = await mkdtemp(path.join(temporaryRoot, 'compass-backup-'))
   const databaseDump = path.join(temporaryDirectory, 'database.dump')
   const mediaArchive = path.join(temporaryDirectory, 'media.tar.gz')
   const migrationsArchive = path.join(temporaryDirectory, 'migrations.tar.gz')
@@ -346,7 +347,8 @@ export async function restoreBackup(options: {
     throw new Error('Restore target must be a different database from DATABASE_URL.')
   }
 
-  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'compass-restore-'))
+  const temporaryRoot = process.env.BACKUP_TMP_DIR || tmpdir()
+  const temporaryDirectory = await mkdtemp(path.join(temporaryRoot, 'compass-restore-'))
   const bundleArchive = path.join(temporaryDirectory, 'bundle.tar.gz')
   const extractedBundle = path.join(temporaryDirectory, 'bundle')
   const outputRoot = path.resolve(options.restoreRoot)
