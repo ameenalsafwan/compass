@@ -579,8 +579,15 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     const afterChangeFailureMarker = `after-change-failure-${suffix}`
     const mediaAfterChangeHooks = mediaCollection.hooks.afterChange
     const originalAfterChangeHookCount = mediaAfterChangeHooks.length
+    const afterChangeFailureFilenames: string[] = []
     const afterChangeFailureHook: (typeof mediaAfterChangeHooks)[number] = async ({ doc }) => {
       if (typeof doc.filename === 'string' && doc.filename.includes(afterChangeFailureMarker)) {
+        afterChangeFailureFilenames.push(doc.filename)
+        for (const size of Object.values(doc.sizes ?? {})) {
+          if (typeof size?.filename === 'string') {
+            afterChangeFailureFilenames.push(size.filename)
+          }
+        }
         throw new Error('Synthetic afterChange failure for media upload compensation test.')
       }
       return doc
@@ -626,10 +633,17 @@ test('media rights are enforced through the Payload REST handlers', async () => 
       0,
       'A failed afterChange hook must roll back the media record',
     )
-    await assert.rejects(
-      access(resolve(mediaCollection.upload.staticDir!, afterChangeFailureFilename)),
-      'A failed afterChange hook must remove the already-written local media file',
+    assert.equal(
+      afterChangeFailureFilenames.length,
+      3,
+      'The failure fixture must include the original file and both generated image sizes',
     )
+    for (const filename of afterChangeFailureFilenames) {
+      await assert.rejects(
+        access(resolve(mediaCollection.upload.staticDir!, filename)),
+        `A failed afterChange hook must remove the already-written local media artifact: ${filename}`,
+      )
+    }
 
     const spoofedDate = '2001-01-01T00:00:00.000Z'
 
