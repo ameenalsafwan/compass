@@ -1,4 +1,4 @@
-import { getPayload } from 'payload'
+import { getPayload, type Migration } from 'payload'
 
 import config from '../src/payload.config'
 import { bootstrapInitialAdministrator } from '../src/lib/bootstrap-admin'
@@ -20,7 +20,7 @@ if (!initialMigration || !upgradeMigration) {
 const payload = await getPayload({ config })
 
 try {
-  await payload.db.migrate({ migrations: [initialMigration] })
+  await payload.db.migrate({ migrations: [initialMigration as unknown as Migration] })
 
   const created = await bootstrapInitialAdministrator({
     environment: process.env,
@@ -31,7 +31,7 @@ try {
     throw new Error('The initial migration did not produce an empty staff-users collection for the upgrade test.')
   }
 
-  await payload.db.migrate({ migrations: [upgradeMigration] })
+  await payload.db.migrate({ migrations: [upgradeMigration as unknown as Migration] })
 
   const existingAdministrator = await payload.find({
     collection: 'staff-users',
