@@ -2,7 +2,7 @@
 
 - الحالة: توثيق السلوك المثبت وحدود الأدلة؛ لا يمثل اعتماداً لبيئة نشر أو مزود تخزين.
 - إصدار Payload المرجعي: 3.97.0.
-- الملفات المرتبطة: `src/lib/upload-policy.ts` و`src/payload.config.ts` و`src/collections/Media.ts` و`src/lib/media-upload-compensation.ts` و`src/lib/media-rights.http.test.ts`.
+- الملفات المرتبطة: `src/lib/upload-policy.ts` و`src/payload.config.ts` و`src/collections/Media.ts` و`src/lib/media-upload-compensation.ts` و`src/lib/media-rights.http.test.ts` و`src/lib/cloud-storage-upload-compensation.test.ts`.
 - متابعة التنفيذ: Issue #45.
 
 ## 1. سياسة multipart المثبتة
@@ -47,12 +47,16 @@
 
 أُصلح سباق الكتابة المحلية في PR #61 (`02bb1cb50e6a0ec17a819b84e30082aabddc4543`) برقعة pnpm دقيقة لـ`payload@3.97.0` تستهدف الملف المنشور `dist/uploads/uploadFiles.js`: تنتظر `Promise.allSettled` انتهاء جميع عمليات الكتابة قبل إظهار `FileUploadError`. أضيف اختبار حتمي بكتابة بطيئة محكومة وكتابة شقيقة فاشلة وثالثة ناجحة، ويثبت أن وعد الرفع لا يرفض قبل اكتمال الكتابة البطيئة. اجتاز CI: frozen install، تدقيق الإنتاج، TypeScript، الاختبارات، بناء الإنتاج، فحص الوثائق وفحص الأسرار. وبذلك يبدأ تعويض `afterError` بعد انتهاء كتابات الملفات بدلاً من أن تتسابق معها.
 
+وعولج أيضاً سباق التخزين السحابي في PR #65 برقعة محدودة لـ`@payloadcms/plugin-cloud-storage@3.97.0`. يلتقط الغلاف أخطاء `GeneratedAdapter.handleUpload` ويجعل كل عملية شقيقة تستقر قبل إظهار الفشل؛ ثم يمنع تحديث metadata عند فشل الرفع، ويستدعي `adapter.handleDelete` لتعويض مفاتيح الكائنات الجديدة التي بدأت محاولات رفعها. ويطبق حماية مفاتيح `previousDoc` حتى لا يحذف كائناً لا يزال السجل السابق يشير إليه. إذا بدأ حذف الكائنات السابقة ثم فشل، لا يحذف الغلاف الكائنات الجديدة، تجنباً لتفاقم rollback بعد حذف جزئي للقديمة. اختبارات fake adapter حتمية تغطي كتابة بطيئة مع فشل شقيق، وفشل تحديث metadata، وتعارض المفتاح السابق، وفشل حذف الكائن القديم. نجحت Application CI (التثبيت المجمد وتطبيق الرقعة، تدقيق الإنتاج، TypeScript، الاختبارات، البناء) وفحوص الوثائق والأسرار.
+
+**حدود تعويض adapter:** أخطاء حذف الكائنات الجديدة تسجل ولا توجد إعادة محاولة دائمة؛ انقطاع العملية قبل اكتمال التعويض، والكتابة فوق مفتاح قديم مطابق، والتحقق مع مزود S3 فعلي لم تُحسم بعد. لا تتطلب الاختبارات fake adapter أي بيانات اعتماد أو bucket أو endpoint.
+
 **حدود هذا الإثبات:** الاختبار الحالي يغطي الملف المحلي الأصلي ومقاسي الصور المولّدين في سيناريو فشل hook بعد الكتابة. لا يثبت كل أنواع فشل القرص أو كل تسلسلات الخطافات أو استعادة الملفات بعد انقطاع العملية/الآلة. كما أن أخطاء الحذف تسجل في السجل ولا توجد آلية إعادة محاولة دائمة موثقة.
 
-## 4. فجوات ما زالت مفتوحة: S3 وLocal API وانقطاع العملية
+## 4. فجوات ما زالت مفتوحة: Local API وانقطاع العملية وأخطاء التعويض
 
-- **S3 adapter:** تتخطى آلية التعويض الحالية المسار الذي يستخدم `upload.adapter`. مصدر Payload 3.97.0 في `plugin-cloud-storage/src/hooks/afterChange.ts` يرفع ملفات المحول بالتوازي عبر `Promise.all` ثم يحدث metadata في Payload؛ لا يوجد تعويض يحذف الكائنات الجديدة إذا فشل رفع شقيق أو فشل تحديث metadata أو hook لاحق. لذلك قد تبقى كائنات S3 يتيمة حتى بعد rollback لسجل قاعدة البيانات. يلزم تعويض متوافق مع عقد المحول واختباره بمحول وهمي قابل للتحكم، بما يشمل فشل/تأخير الرفع وتحديث metadata، دون اختيار مزود أو تغيير إعداد التخزين.
-- **Local API:** تتطلب آلية الالتقاط الحالية `req.file` وترويسة `multipart/form-data`؛ لذلك لا تمثل حصة أو ضمان تنظيف عاماً لاستدعاءات Local API البرمجية. يجب تحديد نقاط الاستدعاء التي قد تتلقى مدخلات غير موثوقة، ثم فرض حدود وتعويض مناسبين في طبقة الخدمة أو الاستدعاء واختبارها.
+- **S3 / cloud adapter:** عولج سباق الرفع الجزئي وفشل تحديث metadata في PR #65 عبر غلاف `GeneratedAdapter.handleUpload` وتعويض الكائنات الجديدة بعقد `handleDelete`، مع حماية مفاتيح `previousDoc`. ما زال مطلوباً تصميم إعادة محاولة دائمة لأخطاء الحذف، والتعامل مع انقطاع العملية، وحسم الكتابة فوق مفتاح قديم مطابق، ثم اختبار تكاملي مع مزود فعلي بعد اعتماده. لا تتطلب اختبارات fake adapter الحالية أي بيانات اعتماد أو إعداد تخزين.
+- **Local API:** تعويض الملفات المحلية الحالي ما زال مقيداً بطلب multipart HTTP ومعاملة DB؛ لا يثبت حصة أو تعويضاً عاماً لرفع Local API إلى التخزين المحلي. غلاف adapter يعمل داخل hook التخزين السحابي متى مر الرفع عبر ذلك hook، لكن يلزم اختبار تكامل Local API صريحاً. يجب تحديد نقاط الاستدعاء غير الموثوقة وفرض حدود مستقلة عنها؛ حدود `uploadPolicy` لا تقيد Local API.
 
 
 لا تضف حذفاً عاماً أو خاصاً بمزود قبل تحديد عقد التخزين الفعلي ومراجعة توافقه مع التخزين المحلي ومحول S3 الاختياري.
@@ -75,7 +79,7 @@
 ## 6. الأعمال المتبقية
 
 - إضافة اختبار HTTP تكاملي موحد يربط سباق الكتابة الجزئية بعملية `afterError` على PostgreSQL؛ الاختبار الحالي يثبت الانتظار في وحدة مستقلة، واختبار HTTP الحالي يثبت التعويض بعد فشل hook. ثم توسيع الاختبارات لأخطاء حذف الملفات.
-- تصميم واختبار تعويض S3 adapter باستخدام fake adapter، دون افتراض مزود تخزين.
+- إضافة إعادة محاولة دائمة لأخطاء تعويض adapter، ومعالجة الانقطاع/الأيتام، وحسم سلوك الكتابة فوق مفتاح سابق مطابق؛ ثم اختبار تكاملي بمزود التخزين المعتمد.
 - تحديد ضوابط Local API عند وجود مدخلات غير موثوقة واختبارها منفصلة عن multipart HTTP.
 - تحديد ما إذا كانت هناك حاجة إلى مصالحة دورية للملفات اليتيمة بعد انقطاع العملية، وتصميمها دون حذف ملفات قيد الاستخدام.
 - قياس التزامن والذاكرة في بيئة نشر محددة قبل أي تغيير لسياسة التخزين أو الحدود.
@@ -87,7 +91,9 @@
 ## 7. مصادر مراجعة Payload 3.97.0
 
 - [uploadFiles.ts — المصدر upstream الذي كان يستخدم Promise.all](https://github.com/payloadcms/payload/blob/v3.97.0/packages/payload/src/uploads/uploadFiles.ts)
-- [PR #61 — رقعة runtime المنشور واختبار سباق الكتابة](https://github.com/ameenalsafwan/compass/pull/61)
+- [PR #61 — رقعة runtime المحلي واختبار سباق الكتابة](https://github.com/ameenalsafwan/compass/pull/61)
+- [PR #65 — تعويض رفع cloud adapter واختبارات fake adapter](https://github.com/ameenalsafwan/compass/pull/65)
+- `patches/payload-plugin-cloud-storage@3.97.0.patch`
 - [create.ts — ترتيب رفع الملفات وكتابة السجل ومعالجة rollback](https://github.com/payloadcms/payload/blob/v3.97.0/packages/payload/src/collections/operations/create.ts)
 - [plugin-cloud-storage afterChange.ts — رفع كائنات المحول وتحديث metadata](https://github.com/payloadcms/payload/blob/v3.97.0/packages/plugin-cloud-storage/src/hooks/afterChange.ts)
 - [plugin-cloud-storage beforeChange.ts — توليد روابط التخزين](https://github.com/payloadcms/payload/blob/v3.97.0/packages/plugin-cloud-storage/src/hooks/beforeChange.ts)
