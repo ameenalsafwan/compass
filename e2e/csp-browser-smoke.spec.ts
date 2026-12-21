@@ -42,7 +42,14 @@ const browserAPI = async (
   path: string,
   data?: unknown,
 ): Promise<APIResult> => {
-  const response = await page.context().request.fetch(path, { method, data })
+  const response = await page.context().request.fetch(new URL(path, baseURL).toString(), {
+    method,
+    data,
+    headers: {
+      Origin: baseOrigin,
+      Referer: `${baseURL}/admin`,
+    },
+  })
   const text = await response.text()
   let body: unknown = text
   try {
