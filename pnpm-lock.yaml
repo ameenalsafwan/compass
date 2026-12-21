@@ -13,6 +13,9 @@ patchedDependencies:
   payload@3.97.0:
     hash: 715f02e8942dbe928a763e1790eec8cf81d1e8e1f8a48bfc403daa71aee78999
     path: patches/payload@3.97.0.patch
+  '@payloadcms/plugin-cloud-storage@3.97.0':
+    hash: 62459e1acf60a1f20c0944158b594e1a8717ba4dd3bb234d01faca30b1c738fd
+    path: patches/payload-plugin-cloud-storage@3.97.0.patch
 
 importers:
 
@@ -4157,7 +4160,7 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/plugin-cloud-storage@3.97.0(@types/react@19.3.3)(monaco-editor@0.58.0)(next@16.5.0(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(patch_hash=715f02e8942dbe928a763e1790eec8cf81d1e8e1f8a48bfc403daa71aee78999)(graphql@16.15.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/plugin-cloud-storage@3.97.0(patch_hash=62459e1acf60a1f20c0944158b594e1a8717ba4dd3bb234d01faca30b1c738fd)(@types/react@19.3.3)(monaco-editor@0.58.0)(next@16.5.0(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(patch_hash=715f02e8942dbe928a763e1790eec8cf81d1e8e1f8a48bfc403daa71aee78999)(graphql@16.15.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
       '@payloadcms/ui': 3.97.0(@types/react@19.3.3)(monaco-editor@0.58.0)(next@16.5.0(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(patch_hash=715f02e8942dbe928a763e1790eec8cf81d1e8e1f8a48bfc403daa71aee78999)(graphql@16.15.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       find-node-modules: 2.1.3
@@ -4221,7 +4224,7 @@ snapshots:
       '@aws-sdk/client-s3': 3.1194.0
       '@aws-sdk/lib-storage': 3.1194.0
       '@aws-sdk/s3-request-presigner': 3.1194.0
-      '@payloadcms/plugin-cloud-storage': 3.97.0(@types/react@19.3.3)(monaco-editor@0.58.0)(next@16.5.0(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(patch_hash=715f02e8942dbe928a763e1790eec8cf81d1e8e1f8a48bfc403daa71aee78999)(graphql@16.15.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      '@payloadcms/plugin-cloud-storage': 3.97.0(patch_hash=62459e1acf60a1f20c0944158b594e1a8717ba4dd3bb234d01faca30b1c738fd)(@types/react@19.3.3)(monaco-editor@0.58.0)(next@16.5.0(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(patch_hash=715f02e8942dbe928a763e1790eec8cf81d1e8e1f8a48bfc403daa71aee78999)(graphql@16.15.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       payload: 3.97.0(patch_hash=715f02e8942dbe928a763e1790eec8cf81d1e8e1f8a48bfc403daa71aee78999)(graphql@16.15.0)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@types/react'
