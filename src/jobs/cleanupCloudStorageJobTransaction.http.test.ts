@@ -22,7 +22,7 @@ test('cleanup job deletion follows the surrounding Payload transaction', async (
     })
 
   const rollbackJob = await makeJob()
-  let rollbackTransactionID: string | undefined
+  let rollbackTransactionID: string | null | undefined
 
   try {
     rollbackTransactionID = await payload.db.beginTransaction()
