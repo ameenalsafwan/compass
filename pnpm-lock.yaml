@@ -14,7 +14,7 @@ patchedDependencies:
     hash: 715f02e8942dbe928a763e1790eec8cf81d1e8e1f8a48bfc403daa71aee78999
     path: patches/payload@3.97.0.patch
   '@payloadcms/plugin-cloud-storage@3.97.0':
-    hash: 3429eca65b953fcf301be9a972815fd2ab8bea1a3fbcb231c9631d526c89fb59
+    hash: 47975190f627f190dd03265e7b0b315edc0739e048bb439bb6af63ffedceb765
     path: patches/payload-plugin-cloud-storage@3.97.0.patch
 
 importers:
