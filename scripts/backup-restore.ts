@@ -308,7 +308,7 @@ async function assertDatabaseIsEmpty(connection: PgConnection): Promise<void> {
       OR EXISTS (
         SELECT 1
         FROM pg_type AS t
-        JOIN pg_namespace AS namespace ON namespace.oid = type.typnamespace
+        JOIN pg_namespace AS namespace ON namespace.oid = t.typnamespace
         WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
           AND t.typtype IN ('b', 'c', 'd', 'e', 'r', 'm')
       )
