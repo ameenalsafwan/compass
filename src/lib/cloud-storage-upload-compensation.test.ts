@@ -69,7 +69,7 @@ const makeHook = async (
   adapter: unknown,
   req: TestRequest,
   operation: 'create' | 'update' = 'create',
-  previousDoc?: ReturnType<typeof makeDoc>,
+  previousDoc?: unknown,
 ) => {
   const getAfterChangeHook = await loadAfterChangeHook()
   const hook = getAfterChangeHook({
