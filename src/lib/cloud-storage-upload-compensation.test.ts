@@ -3,6 +3,14 @@ import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import test from 'node:test'
+import { cloudStoragePlugin } from '@payloadcms/plugin-cloud-storage'
+
+type QueueCall = {
+  task: string
+  input: Record<string, unknown>
+  waitUntil: Date
+  overrideAccess: boolean
+}
 
 type TestRequest = {
   context: Record<string, unknown>
@@ -11,6 +19,8 @@ type TestRequest = {
   query: Record<string, unknown>
   payload: {
     update: (...args: unknown[]) => Promise<unknown>
+    find: (...args: unknown[]) => Promise<{ docs: Record<string, unknown>[] }>
+    jobs: { queue: (args: QueueCall) => Promise<unknown> }
     logger: { error: (entry: unknown) => void }
   }
 }
@@ -22,6 +32,12 @@ const requireFromStorageS3 = createRequire(storageS3Entry)
 const cloudStorageEntry = requireFromStorageS3.resolve('@payloadcms/plugin-cloud-storage')
 const afterChangeURL = pathToFileURL(
   resolve(dirname(cloudStorageEntry), 'hooks/afterChange.js'),
+).href
+const storagePathURL = pathToFileURL(
+  resolve(dirname(cloudStorageEntry), 'utilities/buildStoragePathData.js'),
+).href
+const prefixURL = pathToFileURL(
+  resolve(dirname(cloudStorageEntry), 'utilities/buildPrefixWithObjectKey.js'),
 ).href
 
 const loadAfterChangeHook = async () => {
@@ -39,9 +55,10 @@ const makeDoc = (filename = 'original.png') => ({
   },
 })
 
-const makeRequest = (updateError?: Error) => {
+const makeRequest = (updateError?: Error, queueError?: Error) => {
   const updates: unknown[] = []
   const logs: unknown[] = []
+  const queuedJobs: QueueCall[] = []
   const originalUpdate = async (...args: unknown[]) => {
     updates.push(args[0])
     if (updateError) {
@@ -59,10 +76,20 @@ const makeRequest = (updateError?: Error) => {
     query: {},
     payload: {
       update: originalUpdate,
+      find: async () => ({ docs: [] }),
+      jobs: {
+        queue: async (args) => {
+          queuedJobs.push(args)
+          if (queueError) {
+            throw queueError
+          }
+          return { id: 'cleanup-job-' + queuedJobs.length }
+        },
+      },
       logger: { error: (entry) => logs.push(entry) },
     },
   }
-  return { req, updates, logs, originalUpdate }
+  return { req, updates, logs, originalUpdate, queuedJobs }
 }
 
 const makeHook = async (
@@ -72,8 +99,9 @@ const makeHook = async (
   previousDoc?: unknown,
 ) => {
   const getAfterChangeHook = await loadAfterChangeHook()
+  const namedAdapter = { name: 's3', ...(adapter as Record<string, unknown>) }
   const hook = getAfterChangeHook({
-    adapter,
+    adapter: namedAdapter,
     collection: { slug: 'media' },
     collectionPrefix: 'media',
     useCompositePrefixes: false,
@@ -100,7 +128,7 @@ test('waits for all cloud uploads and compensates attempted objects after a sibl
     markFailureStarted = resolveStarted
   })
   const deleteCalls: DeleteCall[] = []
-  const { req, updates, logs, originalUpdate } = makeRequest()
+  const { req, updates, logs, originalUpdate, queuedJobs } = makeRequest()
   // Simulate two concurrent HTTP requests sharing the Payload instance.
   const concurrentReq = { ...req, payload: req.payload }
   const adapter = {
@@ -141,6 +169,7 @@ test('waits for all cloud uploads and compensates attempted objects after a sibl
     await new Promise<void>((resolveTurn) => setImmediate(resolveTurn))
     assert.equal(settled, false)
     assert.equal(deleteCalls.length, 0)
+    assert.equal(queuedJobs.length, 3)
     // A separate request using the same Payload instance must not observe
     // this request's pending upload error or its guarded update function.
     await concurrentReq.payload.update({ id: 'unrelated-record' })
@@ -166,10 +195,39 @@ test('waits for all cloud uploads and compensates attempted objects after a sibl
   )
 })
 
+test('schedules a delayed orphan check before each new S3 object is uploaded', async () => {
+  const { req, queuedJobs } = makeRequest()
+  const uploadOrder: string[] = []
+  const adapter = {
+    handleUpload: async ({ file }: { file: { filename: string } }) => {
+      uploadOrder.push(file.filename)
+      return { objectId: file.filename }
+    },
+    handleDelete: async () => {},
+  }
+
+  await makeHook(adapter, req)
+
+  assert.equal(queuedJobs.length, 3)
+  assert.deepEqual(
+    queuedJobs.map((job) => job.input.filename).sort(),
+    ['original-card.png', 'original-wide.png', 'original.png'],
+  )
+  for (const job of queuedJobs) {
+    assert.equal(job.task, 'cloud-storage-cleanup-media')
+    assert.equal(job.overrideAccess, true)
+    assert.equal(job.input.docID, 'media-record-1')
+    assert.ok(job.waitUntil instanceof Date)
+    assert.ok(job.waitUntil.getTime() > Date.now() + 23 * 60 * 60 * 1000)
+    assert.equal('req' in job, false)
+  }
+  assert.equal(uploadOrder.length, 3)
+})
+
 test('compensates new cloud objects when metadata persistence fails without deleting reused previous keys', async () => {
   const deleteCalls: DeleteCall[] = []
   const metadataError = new Error('controlled metadata persistence failure')
-  const { req, updates } = makeRequest(metadataError)
+  const { req, updates, queuedJobs } = makeRequest(metadataError)
   const adapter = {
     handleUpload: async ({ file }: { file: { filename: string } }) => ({
       objectId: file.filename,
@@ -190,7 +248,8 @@ test('compensates new cloud objects when metadata persistence fails without dele
     /controlled metadata persistence failure/,
   )
 
-  assert.equal(updates.length, 1)
+  assert.equal(updates.length, 0)
+  assert.equal(queuedJobs.length, 3)
   assert.deepEqual(
     deleteCalls.map((call) => call.filename).sort(),
     ['original-card.png', 'original-wide.png', 'original.png'],
@@ -200,7 +259,7 @@ test('compensates new cloud objects when metadata persistence fails without dele
 test('refuses to overwrite cloud objects still referenced by the previous document', async () => {
   const uploadCalls: string[] = []
   const deleteCalls: DeleteCall[] = []
-  const { req } = makeRequest()
+  const { req, queuedJobs } = makeRequest()
   const adapter = {
     handleUpload: async ({ file }: { file: { filename: string } }) => {
       uploadCalls.push(file.filename)
@@ -218,20 +277,18 @@ test('refuses to overwrite cloud objects still referenced by the previous docume
 
   assert.deepEqual(uploadCalls, [])
   assert.deepEqual(deleteCalls, [])
+  assert.deepEqual(queuedJobs, [])
 })
 
-test('does not delete new objects when deleting previous objects fails during an update', async () => {
+test('defers deletion of replaced S3 keys until the durable cleanup task checks the committed document', async () => {
   const deleteCalls: DeleteCall[] = []
-  const { req } = makeRequest()
+  const { req, queuedJobs } = makeRequest()
   const adapter = {
     handleUpload: async ({ file }: { file: { filename: string } }) => ({
       objectId: file.filename,
     }),
     handleDelete: async ({ filename, storageFilePath }: DeleteCall) => {
       deleteCalls.push({ filename, storageFilePath })
-      if (filename === 'old.png') {
-        throw new Error('controlled previous-object deletion failure')
-      }
     },
   }
   const previousDoc = {
@@ -239,13 +296,163 @@ test('does not delete new objects when deleting previous objects fails during an
     sizes: {},
   }
 
-  await assert.rejects(
-    makeHook(adapter, req, 'update', previousDoc),
-    /controlled previous-object deletion failure/,
-  )
+  await makeHook(adapter, req, 'update', previousDoc)
 
-  assert.deepEqual(
-    deleteCalls.map((call) => call.filename),
-    ['old.png'],
-  )
+  assert.deepEqual(deleteCalls, [])
+  assert.equal(queuedJobs.length, 4)
+  assert.ok(queuedJobs.some((job) => job.input.filename === 'old.png'))
+  assert.ok(queuedJobs.some((job) => job.input.filename === 'original.png'))
+})
+
+test('aborts the upload before writing an object when the durable cleanup job cannot be queued', async () => {
+  const queueError = new Error('controlled job queue failure')
+  const { req, queuedJobs } = makeRequest(undefined, queueError)
+  const uploadCalls: string[] = []
+  const deleteCalls: DeleteCall[] = []
+  const adapter = {
+    handleUpload: async ({ file }: { file: { filename: string } }) => {
+      uploadCalls.push(file.filename)
+      return { objectId: file.filename }
+    },
+    handleDelete: async ({ filename, storageFilePath }: DeleteCall) => {
+      deleteCalls.push({ filename, storageFilePath })
+    },
+  }
+
+  await assert.rejects(makeHook(adapter, req), /controlled job queue failure/)
+
+  assert.deepEqual(uploadCalls, [])
+  assert.deepEqual(deleteCalls, [])
+  assert.equal(queuedJobs.length, 3)
+})
+
+test('registers an S3 cleanup task that preserves objects still referenced by the current media document', async () => {
+  const deleteCalls: DeleteCall[] = []
+  const adapter = {
+    name: 's3',
+    fields: [],
+    generateURL: async () => 'https://example.test/media/original.png',
+    handleUpload: async () => ({}),
+    handleDelete: async ({ filename, storageFilePath }: DeleteCall) => {
+      deleteCalls.push({ filename, storageFilePath })
+    },
+    staticHandler: async () => new Response(null, { status: 404 }),
+  }
+  const plugin = cloudStoragePlugin({
+    collections: {
+      media: {
+        prefix: 'media',
+        adapter: () => adapter,
+      },
+    },
+  })
+  const existingTask = { slug: 'existing-task', handler: async () => ({ output: {} }) }
+  const config = plugin({
+    collections: [{ slug: 'media', fields: [], upload: { imageSizes: [] } }],
+    jobs: { tasks: [existingTask] },
+  } as never)
+  const cleanupTask = config.jobs?.tasks?.find((task) => task.slug === 'cloud-storage-cleanup-media')
+  assert.ok(cleanupTask)
+  assert.equal(config.jobs?.tasks?.some((task) => task.slug === 'existing-task'), true)
+  assert.equal(cleanupTask.retries?.attempts, 5)
+  assert.equal(cleanupTask.retries?.backoff?.type, 'exponential')
+
+  const pathModule = await import(storagePathURL)
+  const prefixModule = await import(prefixURL)
+  const currentDoc = { ...makeDoc(), prefix: undefined }
+  const docPrefix = prefixModule.buildPrefixWithObjectKey({
+    objectKey: currentDoc._objectKey,
+    prefix: currentDoc.prefix,
+  })
+  const storageFilePath = pathModule.buildStoragePathData({
+    collectionPrefix: 'media',
+    docPrefix,
+    filename: 'original.png',
+    useCompositePrefixes: false,
+  }).storageFilePath
+  const input = {
+    docID: currentDoc.id,
+    docSnapshot: currentDoc,
+    filename: 'original.png',
+    storageFilePath,
+  }
+  const req = {
+    payload: {
+      find: async () => ({ docs: [currentDoc] }),
+    },
+  }
+
+  const output = await cleanupTask.handler({ input, req } as never)
+
+  assert.deepEqual(output, { output: { deleted: false } })
+  assert.deepEqual(deleteCalls, [])
+})
+
+test('deletes an S3 object only when the current media document no longer references its key', async () => {
+  const deleteCalls: DeleteCall[] = []
+  const adapter = {
+    name: 's3',
+    fields: [],
+    generateURL: async () => 'https://example.test/media/original.png',
+    handleUpload: async () => ({}),
+    handleDelete: async ({ filename, storageFilePath }: DeleteCall) => {
+      deleteCalls.push({ filename, storageFilePath })
+    },
+    staticHandler: async () => new Response(null, { status: 404 }),
+  }
+  const plugin = cloudStoragePlugin({
+    collections: {
+      media: {
+        prefix: 'media',
+        adapter: () => adapter,
+      },
+    },
+  })
+  const config = plugin({
+    collections: [{ slug: 'media', fields: [], upload: { imageSizes: [] } }],
+    jobs: { tasks: [] },
+  } as never)
+  const cleanupTask = config.jobs?.tasks?.find((task) => task.slug === 'cloud-storage-cleanup-media')
+  assert.ok(cleanupTask)
+  const input = {
+    docID: 'media-record-1',
+    docSnapshot: makeDoc('original.png'),
+    filename: 'original.png',
+    storageFilePath: 'media/original.png',
+  }
+  const req = {
+    payload: {
+      find: async () => ({ docs: [makeDoc('replacement.png')] }),
+    },
+  }
+
+  const output = await cleanupTask.handler({ input, req } as never)
+
+  assert.deepEqual(output, { output: { deleted: true } })
+  assert.deepEqual(deleteCalls, [{ filename: 'original.png', storageFilePath: 'media/original.png' }])
+})
+
+test('does not register durable cleanup tasks for versioned collections', () => {
+  const adapter = {
+    name: 's3',
+    fields: [],
+    generateURL: async () => 'https://example.test/media/original.png',
+    handleUpload: async () => ({}),
+    handleDelete: async () => {},
+    staticHandler: async () => new Response(null, { status: 404 }),
+  }
+  const plugin = cloudStoragePlugin({
+    collections: {
+      media: {
+        prefix: 'media',
+        adapter: () => adapter,
+      },
+    },
+  })
+  const config = plugin({
+    collections: [{ slug: 'media', fields: [], upload: { imageSizes: [] }, versions: { drafts: true } }],
+    jobs: { tasks: [] },
+  } as never)
+
+  assert.equal(config.jobs?.tasks?.some((task) => task.slug === 'cloud-storage-cleanup-media'), false)
 })
