@@ -1,6 +1,6 @@
 import config from '../src/payload.config'
 import { getPayload } from 'payload'
-import { assertBootstrapCredentials } from '../src/lib/runtime-env'
+import { bootstrapInitialAdministrator } from '../src/lib/bootstrap-admin'
 
 const bootstrapEnvironment = {
   BOOTSTRAP_ADMIN_EMAIL: process.env.BOOTSTRAP_ADMIN_EMAIL,
@@ -19,36 +19,16 @@ let payload: Awaited<ReturnType<typeof getPayload>> | undefined
 
 try {
   payload = await getPayload({ config })
-  const existing = await payload.find({
-    collection: 'staff-users',
-    limit: 1,
-    overrideAccess: true,
+  const created = await bootstrapInitialAdministrator({
+    environment: bootstrapEnvironment,
+    payload,
   })
 
-  if (existing.totalDocs > 0) {
-    console.log('A staff user already exists. No bootstrap account was created.')
-  } else {
-    const credentials = assertBootstrapCredentials(bootstrapEnvironment)
-    const email = credentials.email
-    let password = credentials.password
-    credentials.password = ''
-
-    try {
-      await payload.create({
-        collection: 'staff-users',
-        data: {
-          email,
-          password,
-          name: 'COMPASS Administrator',
-          role: 'administrator',
-        },
-        overrideAccess: true,
-      })
-      console.log('Initial COMPASS administrator created.')
-    } finally {
-      password = ''
-    }
-  }
+  console.log(
+    created
+      ? 'Initial COMPASS administrator created.'
+      : 'A staff user already exists. No bootstrap account was created.',
+  )
 } finally {
   bootstrapEnvironment.BOOTSTRAP_ADMIN_EMAIL = undefined
   bootstrapEnvironment.BOOTSTRAP_ADMIN_PASSWORD = undefined
