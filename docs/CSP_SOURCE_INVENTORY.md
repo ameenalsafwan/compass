@@ -65,17 +65,18 @@ Reference: [Next.js App Router — Content Security Policy (v16.5.3 documentatio
 
 ## Next implementation step
 
-Use Playwright with Chromium for browser-level smoke coverage of:
-1. Admin login.
-2. Navigation to the Articles editor.
-3. Media upload and save through the admin UI.
-4. Public article rendering with its uploaded media.
+The current baseline has now passed the Chromium browser suite and Application CI. Before any restrictive policy is proposed:
 
-Capture browser console errors, failed requests, and `securitypolicyviolation` events while asserting the current baseline header. This validates the current application before a separate, reviewed report-only candidate is considered. The smoke suite does not itself prove that a stricter `script-src` is safe.
+1. Select and approve a first-party CSP report collector and its authentication, request-size limits, rate limits, retention, and access controls.
+2. Design a report-only candidate based on the observed browser evidence, including the Next.js nonce/dynamic-rendering tradeoffs and Payload admin behavior.
+3. Run the same admin/public browser suite against that candidate and review all collected reports.
+4. Keep the production CSP unchanged until the report collector, retention policy, and compatibility evidence have been reviewed.
+
+Do not add `script-src`, `style-src`, `unsafe-inline`, `unsafe-eval`, or a report-only header without that evidence and an approved collector.
 
 ## Browser smoke implementation
 
-A Playwright 1.66.1 / Chromium suite is added in `playwright.config.ts` and `e2e/csp-browser-smoke.spec.ts`, with a dedicated PostgreSQL-backed workflow at `.github/workflows/browser-smoke.yml`. It exercises admin login, Articles editor navigation, Media upload with rights metadata, and public article rendering with the uploaded image. It asserts the current CSP header, records Google Fonts origins, checks the media origin, and captures `securitypolicyviolation`, same-origin request failures, server errors, and page errors. It also verifies the inline JSON-LD block is present. CI validation is pending for this change.
+A Playwright 1.66.1 / Chromium suite is added in `playwright.config.ts` and `e2e/csp-browser-smoke.spec.ts`, with a dedicated PostgreSQL-backed workflow at `.github/workflows/browser-smoke.yml`. It exercises admin login, Articles editor navigation, Media upload with rights metadata, and public article rendering with the uploaded image. It asserts the current CSP header, records Google Fonts origins, checks the media origin, and captures `securitypolicyviolation`, same-origin request failures, server errors, and page errors. It also verifies the inline JSON-LD block is present. Application CI, documentation validation, secret scanning, and the Chromium Browser smoke workflow all passed on head `e14a52b5c621cce94f96b3a712f54ebac72f6061`.
 
 This establishes compatibility evidence for the current baseline; it does not prove that a stricter `script-src` or `style-src` is safe.
 
