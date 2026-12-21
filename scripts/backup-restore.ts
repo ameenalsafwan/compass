@@ -276,6 +276,37 @@ async function validateArchiveEntries(archivePath: string, allowed?: Set<string>
   })
 }
 
+async function assertDatabaseIsEmpty(connection: PgConnection): Promise<void> {
+  const result = await runCommand('psql', [
+    ...connection.args,
+    '--no-psqlrc',
+    '--tuples-only',
+    '--no-align',
+    '--set',
+    'ON_ERROR_STOP=1',
+    '--command',
+    `SELECT CASE WHEN
+      EXISTS (
+        SELECT 1
+        FROM pg_class AS relation
+        JOIN pg_namespace AS schema ON schema.oid = relation.relnamespace
+        WHERE schema.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND schema.nspname NOT LIKE 'pg_toast%'
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM pg_namespace
+        WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'public')
+          AND nspname NOT LIKE 'pg_toast%'
+      )
+      THEN 'not-empty' ELSE 'empty' END`,
+  ], connection.env)
+
+  if (result.stdout.trim() !== 'empty') {
+    throw new Error('Restore target database must be empty; refusing to merge backup data into an existing database.')
+  }
+}
+
 async function verifyDigest(filePath: string, expected: FileDigest): Promise<void> {
   const actual = await digestFile(filePath)
   if (actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256) {
@@ -471,6 +502,7 @@ export async function restoreBackup(options: {
     })
 
     const connection = parsePgConnection(options.restoreDatabaseUrl)
+    await assertDatabaseIsEmpty(connection)
     await runCommand('pg_restore', [
       ...connection.args,
       '--no-owner',
