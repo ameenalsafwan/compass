@@ -61,6 +61,7 @@ const makeRequest = (updateError?: Error, queueError?: Error) => {
   const updates: unknown[] = []
   const logs: unknown[] = []
   const queuedJobs: QueueCall[] = []
+  const events: string[] = []
   const originalUpdate = async (...args: unknown[]) => {
     updates.push(args[0])
     if (updateError) {
@@ -82,6 +83,7 @@ const makeRequest = (updateError?: Error, queueError?: Error) => {
       jobs: {
         queue: async (args) => {
           queuedJobs.push(args)
+          events.push('queue:' + String(args.input.filename))
           if (queueError) {
             throw queueError
           }
@@ -91,7 +93,7 @@ const makeRequest = (updateError?: Error, queueError?: Error) => {
       logger: { error: (entry) => logs.push(entry) },
     },
   }
-  return { req, updates, logs, originalUpdate, queuedJobs }
+  return { req, updates, logs, originalUpdate, queuedJobs, events }
 }
 
 const makeHook = async (
@@ -198,11 +200,12 @@ test('waits for all cloud uploads and compensates attempted objects after a sibl
 })
 
 test('schedules a delayed orphan check before each new S3 object is uploaded', async () => {
-  const { req, queuedJobs } = makeRequest()
+  const { req, queuedJobs, events } = makeRequest()
   const uploadOrder: string[] = []
   const adapter = {
     handleUpload: async ({ file }: { file: { filename: string } }) => {
       uploadOrder.push(file.filename)
+      events.push('upload:' + file.filename)
       return { objectId: file.filename }
     },
     handleDelete: async () => {},
@@ -224,6 +227,9 @@ test('schedules a delayed orphan check before each new S3 object is uploaded', a
     assert.equal('req' in job, false)
   }
   assert.equal(uploadOrder.length, 3)
+  for (const filename of uploadOrder) {
+    assert.ok(events.indexOf('queue:' + filename) < events.indexOf('upload:' + filename))
+  }
 })
 
 test('compensates new cloud objects when metadata persistence fails without deleting reused previous keys', async () => {
@@ -470,4 +476,44 @@ test('does not register durable cleanup tasks for versioned collections', () => 
   } as never)
 
   assert.equal(config.jobs?.tasks?.some((task) => task.slug === 'cloud-storage-cleanup-media'), false)
+})
+
+test('rethrows cleanup failures so the Payload job runner can retry them', async () => {
+  const adapter = {
+    name: 's3',
+    fields: [],
+    generateURL: async () => 'https://example.test/media/original.png',
+    handleUpload: async () => ({}),
+    handleDelete: async () => {
+      throw new Error('controlled S3 delete failure')
+    },
+    staticHandler: async () => new Response(null, { status: 404 }),
+  }
+  const plugin = cloudStoragePlugin({
+    collections: {
+      media: {
+        prefix: 'media',
+        adapter: () => adapter,
+      },
+    },
+  } as never)
+  const config = plugin({
+    collections: [{ slug: 'media', fields: [], upload: { imageSizes: [] } }],
+    jobs: { tasks: [] },
+  } as never)
+  const cleanupTask = config.jobs?.tasks?.find((task) => task.slug === 'cloud-storage-cleanup-media')
+  assert.ok(cleanupTask)
+  const input = {
+    docID: 'media-record-1',
+    docSnapshot: makeDoc('original.png'),
+    filename: 'original.png',
+    storageFilePath: 'media/original.png',
+  }
+  const req = {
+    payload: {
+      find: async () => ({ docs: [] }),
+    },
+  }
+
+  await assert.rejects(cleanupTask.handler({ input, req } as never), /controlled S3 delete failure/)
 })
