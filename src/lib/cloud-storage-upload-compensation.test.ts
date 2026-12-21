@@ -11,6 +11,8 @@ type TestRequest = {
   query: Record<string, unknown>
   payload: {
     update: (...args: unknown[]) => Promise<unknown>
+    delete: (...args: unknown[]) => Promise<unknown>
+    jobs: { queue: (...args: unknown[]) => Promise<{ id: string }> }
     logger: { error: (entry: unknown) => void }
   }
 }
@@ -42,6 +44,9 @@ const makeDoc = (filename = 'original.png') => ({
 const makeRequest = (updateError?: Error) => {
   const updates: unknown[] = []
   const logs: unknown[] = []
+  const queuedJobs: unknown[] = []
+  const deletedJobs: unknown[] = []
+  let nextJobId = 0
   const originalUpdate = async (...args: unknown[]) => {
     updates.push(args[0])
     if (updateError) {
@@ -59,10 +64,21 @@ const makeRequest = (updateError?: Error) => {
     query: {},
     payload: {
       update: originalUpdate,
+      delete: async (...args: unknown[]) => {
+        deletedJobs.push(args[0])
+        return {}
+      },
+      jobs: {
+        queue: async (...args: unknown[]) => {
+          queuedJobs.push(args[0])
+          nextJobId += 1
+          return { id: `cleanup-job-${nextJobId}` }
+        },
+      },
       logger: { error: (entry) => logs.push(entry) },
     },
   }
-  return { req, updates, logs, originalUpdate }
+  return { req, updates, logs, originalUpdate, queuedJobs, deletedJobs }
 }
 
 const makeHook = async (
@@ -100,7 +116,7 @@ test('waits for all cloud uploads and compensates attempted objects after a sibl
     markFailureStarted = resolveStarted
   })
   const deleteCalls: DeleteCall[] = []
-  const { req, updates, logs, originalUpdate } = makeRequest()
+  const { req, updates, logs, originalUpdate, queuedJobs, deletedJobs } = makeRequest()
   // Simulate two concurrent HTTP requests sharing the Payload instance.
   const concurrentReq = { ...req, payload: req.payload }
   const adapter = {
@@ -156,12 +172,14 @@ test('waits for all cloud uploads and compensates attempted objects after a sibl
   assert.equal(req.payload.update, originalUpdate)
   assert.equal(concurrentReq.payload.update, originalUpdate)
   assert.equal(deleteCalls.length, 3)
+  assert.equal(queuedJobs.length, 3)
+  assert.equal(deletedJobs.length, 2)
   assert.deepEqual(
     deleteCalls.map((call) => call.filename).sort(),
     ['original-card.png', 'original-wide.png', 'original.png'],
   )
   assert.equal(
-    logs.some((entry) => JSON.stringify(entry).includes('Failed to compensate a cloud-storage upload')),
+    logs.some((entry) => JSON.stringify(entry).includes('Immediate cloud-storage compensation failed')),
     true,
   )
 })
@@ -169,7 +187,7 @@ test('waits for all cloud uploads and compensates attempted objects after a sibl
 test('compensates new cloud objects when metadata persistence fails without deleting reused previous keys', async () => {
   const deleteCalls: DeleteCall[] = []
   const metadataError = new Error('controlled metadata persistence failure')
-  const { req, updates } = makeRequest(metadataError)
+  const { req, updates, queuedJobs, deletedJobs } = makeRequest(metadataError)
   const adapter = {
     handleUpload: async ({ file }: { file: { filename: string } }) => ({
       objectId: file.filename,
@@ -191,6 +209,8 @@ test('compensates new cloud objects when metadata persistence fails without dele
   )
 
   assert.equal(updates.length, 1)
+  assert.equal(queuedJobs.length, 3)
+  assert.equal(deletedJobs.length, 3)
   assert.deepEqual(
     deleteCalls.map((call) => call.filename).sort(),
     ['original-card.png', 'original-wide.png', 'original.png'],
@@ -200,7 +220,7 @@ test('compensates new cloud objects when metadata persistence fails without dele
 test('refuses to overwrite cloud objects still referenced by the previous document', async () => {
   const uploadCalls: string[] = []
   const deleteCalls: DeleteCall[] = []
-  const { req } = makeRequest()
+  const { req, queuedJobs, deletedJobs } = makeRequest()
   const adapter = {
     handleUpload: async ({ file }: { file: { filename: string } }) => {
       uploadCalls.push(file.filename)
@@ -218,6 +238,41 @@ test('refuses to overwrite cloud objects still referenced by the previous docume
 
   assert.deepEqual(uploadCalls, [])
   assert.deepEqual(deleteCalls, [])
+  assert.deepEqual(queuedJobs, [])
+  assert.deepEqual(deletedJobs, [])
+})
+
+test('persists cleanup jobs before upload and removes them in the media transaction after success', async () => {
+  const { req, queuedJobs, deletedJobs } = makeRequest()
+  const adapter = {
+    handleUpload: async ({ file }: { file: { filename: string } }) => ({
+      objectId: file.filename,
+    }),
+    handleDelete: async () => undefined,
+  }
+
+  await makeHook(adapter, req)
+
+  assert.equal(queuedJobs.length, 3)
+  assert.equal(deletedJobs.length, 3)
+  assert.deepEqual(
+    deletedJobs.map((args) => (args as { id: string }).id).sort(),
+    ['cleanup-job-1', 'cleanup-job-2', 'cleanup-job-3'],
+  )
+  assert.equal(
+    deletedJobs.every((args) => Boolean((args as { req?: unknown }).req)),
+    true,
+  )
+  assert.equal(
+    queuedJobs.every((args) => {
+      const job = args as { task: string; queue: string; waitUntil: Date }
+      return job.task === 'cleanupCloudStorageObject' &&
+        job.queue === 'storage-cleanup' &&
+        job.waitUntil instanceof Date &&
+        job.waitUntil.getTime() > Date.now()
+    }),
+    true,
+  )
 })
 
 test('does not delete new objects when deleting previous objects fails during an update', async () => {
