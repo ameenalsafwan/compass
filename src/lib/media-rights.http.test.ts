@@ -329,6 +329,50 @@ test('media rights are enforced through the Payload REST handlers', async () => 
       'Oversized uploads must not leave a partial file on disk',
     )
 
+    const tooManyFileNames = Array.from(
+      { length: 4 },
+      (_, index) => `too-many-${index}-${suffix}.png`,
+    )
+    const tooManyFilesForm = new FormData()
+    for (const filename of tooManyFileNames) {
+      tooManyFilesForm.append(
+        'file',
+        new File([Uint8Array.from(png)], filename, { type: 'image/png' }),
+      )
+    }
+    tooManyFilesForm.append(
+      '_payload',
+      JSON.stringify({
+        rightsHolder: 'Compass integration test',
+        licenseName: 'Test license',
+        licenseEvidence: 'Synthetic multipart file-count fixture',
+        rightsVerified: false,
+      }),
+    )
+    const tooManyFilesUpload = await invoke('POST', 'media', {
+      method: 'POST',
+      headers: { authorization: `JWT ${tokens.get('publisher')!}` },
+      body: tooManyFilesForm,
+    })
+    assert.equal(
+      tooManyFilesUpload.status,
+      413,
+      `Expected more than three multipart files to be rejected: ${await tooManyFilesUpload.clone().text()}`,
+    )
+    for (const filename of tooManyFileNames) {
+      const record = await payload.find({
+        collection: 'media',
+        where: { filename: { equals: filename } },
+        limit: 1,
+        overrideAccess: true,
+      })
+      assert.equal(record.totalDocs, 0, 'Rejected multipart file batches must not create media records')
+      await assert.rejects(
+        access(resolve(mediaCollection.upload.staticDir!, filename)),
+        'Rejected multipart file batches must not leave partial files on disk',
+      )
+    }
+
     const spoofedDate = '2001-01-01T00:00:00.000Z'
 
     const validSourceMedia = await uploadMedia(
