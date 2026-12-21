@@ -1,6 +1,9 @@
 name: Actions runner initialization diagnostic
 
 on:
+  push:
+    branches:
+      - "diagnostics/actions-runner-init-*"
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
