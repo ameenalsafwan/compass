@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  assertBootstrapCredentials,
   assertProductionEnvironment,
+  getBootstrapCredentialErrors,
   getProductionEnvironmentErrors,
 } from './runtime-env'
 
@@ -104,7 +106,7 @@ test('does not include supplied secret values in validation errors', () => {
 
 test('accepts a unique long bootstrap password and a non-placeholder email', () => {
   const env = {
-    BOOTSTRAP_ADMIN_EMAIL: 'editor@compass.example.test.invalid',
+    BOOTSTRAP_ADMIN_EMAIL: 'editor@compass.com',
     BOOTSTRAP_ADMIN_PASSWORD: 'a-unique-bootstrap-password-with-strong-randomness-0123456789',
     PAYLOAD_SECRET: 'a-different-payload-secret-with-more-than-32-characters',
     CRON_SECRET: 'a-different-cron-secret-with-more-than-32-characters',
@@ -128,7 +130,7 @@ test('rejects example bootstrap emails, placeholder passwords, and reused secret
 
   const reusedPassword = 'a-shared-secret-that-must-never-be-reused-0123456789'
   assert.deepEqual(getBootstrapCredentialErrors({
-    BOOTSTRAP_ADMIN_EMAIL: 'admin@compass.example.test.invalid',
+    BOOTSTRAP_ADMIN_EMAIL: 'admin@compass.com',
     BOOTSTRAP_ADMIN_PASSWORD: reusedPassword,
     PAYLOAD_SECRET: reusedPassword,
   }), [
