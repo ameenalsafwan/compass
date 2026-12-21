@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
+import { createReadStream, createWriteStream, type WriteStream } from 'node:fs'
 import { open, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -10,6 +10,15 @@ const VERSION = 1
 const IV_BYTES = 12
 const TAG_BYTES = 16
 const HEADER_BYTES = MAGIC.length + 1 + IV_BYTES + TAG_BYTES
+
+async function createExclusiveWriteStream(outputPath: string): Promise<WriteStream> {
+  const output = createWriteStream(outputPath, { flags: 'wx', mode: 0o600 })
+  await new Promise<void>((resolve, reject) => {
+    output.once('open', () => resolve())
+    output.once('error', reject)
+  })
+  return output
+}
 
 function parseKey(keyHex: string): Buffer {
   if (!/^[0-9a-f]{64}$/i.test(keyHex)) {
@@ -100,7 +109,7 @@ export async function encryptBackupFile(
       createWriteStream(ciphertextPath, { flags: 'wx', mode: 0o600 }),
     )
 
-    const output = createWriteStream(outputPath, { flags: 'wx', mode: 0o600 })
+    const output = await createExclusiveWriteStream(outputPath)
     outputCreated = true
     output.write(Buffer.concat([aad, cipher.getAuthTag()]))
     await pipeline(createReadStream(ciphertextPath), output)
@@ -142,7 +151,7 @@ export async function decryptBackupFile(
     decipher.setAAD(aad)
     decipher.setAuthTag(tag)
 
-    const output = createWriteStream(outputPath, { flags: 'wx', mode: 0o600 })
+    const output = await createExclusiveWriteStream(outputPath)
     outputCreated = true
     await pipeline(createReadStream(inputPath, { start: HEADER_BYTES }), decipher, output)
   } catch (error) {
