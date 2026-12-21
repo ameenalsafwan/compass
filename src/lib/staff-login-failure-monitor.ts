@@ -66,7 +66,8 @@ export const createStaffLoginFailureMonitor = (windowMs = 60_000) => {
 const monitor = createStaffLoginFailureMonitor()
 
 export const markStaffLoginAttempt = (req: Pick<PayloadRequest, 'context'>): void => {
-  ;(req.context as Record<string, unknown>).staffLoginAttempt = true
+  req.context = req.context ?? {}
+  req.context.staffLoginAttempt = true
 }
 
 export const monitorStaffLoginFailure = ({
