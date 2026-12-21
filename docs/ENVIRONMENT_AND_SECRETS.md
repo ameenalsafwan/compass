@@ -144,3 +144,8 @@ The initial administrator bootstrap flow validates its credentials before accoun
 ## Additional production runtime checks — 2026-12-21
 
 Production validation now rejects the local Compose database password and recognized placeholder database/S3 values. It also rejects reuse among `PAYLOAD_SECRET`, `CRON_SECRET`, the database password, and `S3_SECRET_ACCESS_KEY`. One-time `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` values must not remain in the application runtime. The bootstrap utility therefore removes them before dynamically importing `src/payload.config`; the provisioning command remains the only process that receives those one-time values.
+
+
+## E2E database schema preparation is not production migration
+
+The Chromium workflow uses `scripts/prepare-e2e-schema.ts` only against a loopback database and only when `CI=true`, `E2E_SCHEMA_PUSH=1`, and `NODE_ENV=development`. It creates the disposable test schema before the bootstrap command is run under `NODE_ENV=production`. This is an isolated test fixture, not a production migration strategy. The repository currently has no Payload migration files; production database initialization and upgrades must be addressed before a real deployment.
