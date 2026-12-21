@@ -1,0 +1,292 @@
+import { expect, test, type Page, type Response } from '@playwright/test'
+import sharp from 'sharp'
+import { randomUUID } from 'node:crypto'
+
+type CSPViolation = {
+  blockedURI: string
+  effectiveDirective: string
+  violatedDirective: string
+}
+
+declare global {
+  interface Window {
+    __cspViolations?: CSPViolation[]
+  }
+}
+
+type APIResult = {
+  status: number
+  body: unknown
+}
+
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3000'
+const baseOrigin = new URL(baseURL).origin
+
+const assertCurrentCSP = (response: Response | null): void => {
+  expect(response, 'Expected a page response').not.toBeNull()
+  const policy = response!.headers()['content-security-policy'] ?? ''
+  expect(policy).toContain("object-src 'none'")
+  expect(policy).toContain("base-uri 'self'")
+  expect(policy).toContain("frame-ancestors 'self'")
+  expect(policy).toContain("form-action 'self'")
+}
+
+const assertNoCSPViolations = async (page: Page): Promise<void> => {
+  const violations = await page.evaluate(() => window.__cspViolations ?? [])
+  expect(violations, JSON.stringify(violations)).toEqual([])
+}
+
+const browserAPI = async (
+  page: Page,
+  method: string,
+  path: string,
+  data?: unknown,
+): Promise<APIResult> =>
+  page.evaluate(
+    async ({ requestMethod, requestPath, requestData }) => {
+      const response = await fetch(requestPath, {
+        method: requestMethod,
+        headers: requestData === undefined ? undefined : { 'Content-Type': 'application/json' },
+        body: requestData === undefined ? undefined : JSON.stringify(requestData),
+        credentials: 'same-origin',
+      })
+      const text = await response.text()
+      let body: unknown = text
+      try {
+        body = JSON.parse(text)
+      } catch {
+        // Keep the original response text for useful failure output.
+      }
+      return { status: response.status, body }
+    },
+    { requestMethod: method, requestPath: path, requestData: data },
+  )
+
+test('admin login, editor navigation, media upload, and public article rendering respect the current CSP baseline', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+
+  const email = process.env.E2E_ADMIN_EMAIL
+  const password = process.env.E2E_ADMIN_PASSWORD
+  expect(email, 'E2E_ADMIN_EMAIL must be configured').toBeTruthy()
+  expect(password, 'E2E_ADMIN_PASSWORD must be configured').toBeTruthy()
+
+  const pageErrors: string[] = []
+  const sameOriginFailures: string[] = []
+  const serverErrors: string[] = []
+  const fontRequests: string[] = []
+
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('requestfailed', (request) => {
+    const url = new URL(request.url())
+    const error = request.failure()?.errorText ?? ''
+    if (
+      url.origin === baseOrigin &&
+      !error.includes('ERR_ABORTED') &&
+      !url.pathname.includes('/_next/webpack-hmr')
+    ) {
+      sameOriginFailures.push(`${request.method()} ${url.pathname}: ${error}`)
+    }
+  })
+  page.on('response', (response) => {
+    const url = new URL(response.url())
+    if (url.origin === baseOrigin && response.status() >= 500) {
+      serverErrors.push(`${response.status()} ${url.pathname}`)
+    }
+  })
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+      fontRequests.push(url.origin)
+    }
+  })
+
+  await page.addInitScript(() => {
+    window.__cspViolations = []
+    document.addEventListener('securitypolicyviolation', (event) => {
+      window.__cspViolations?.push({
+        blockedURI: event.blockedURI,
+        effectiveDirective: event.effectiveDirective,
+        violatedDirective: event.violatedDirective,
+      })
+    })
+  })
+
+  let mediaId: string | number | undefined
+  let articleId: string | number | undefined
+  let mediaFilename: string | undefined
+
+  try {
+    const loginResponse = await page.goto('/admin/login', { waitUntil: 'domcontentloaded' })
+    assertCurrentCSP(loginResponse)
+    await expect(page.locator('input[name="email"]')).toBeVisible()
+    await page.locator('input[name="email"]').fill(email!)
+    await page.locator('input[name="password"]').fill(password!)
+    await page.getByRole('button', { name: /log in|login/i }).click()
+    await expect(page).not.toHaveURL(/\/admin\/login/)
+    await assertNoCSPViolations(page)
+
+    const editorResponse = await page.goto('/admin/collections/articles', {
+      waitUntil: 'domcontentloaded',
+    })
+    assertCurrentCSP(editorResponse)
+    await expect(page.getByText('Articles', { exact: true }).first()).toBeVisible()
+    await assertNoCSPViolations(page)
+
+    const mediaResponse = await page.goto('/admin/collections/media/create', {
+      waitUntil: 'domcontentloaded',
+    })
+    assertCurrentCSP(mediaResponse)
+    await expect(page.locator('input[type="file"]').first()).toBeAttached()
+
+    await page.locator('input[name="rightsHolder"]').fill('COMPASS E2E synthetic asset')
+    await page.locator('input[name="licenseName"]').fill('Synthetic test asset')
+    await page
+      .locator('textarea[name="licenseEvidence"]')
+      .fill('Generated synthetic image fixture for the automated browser smoke test.')
+    await page.locator('input[name="rightsVerified"]').check()
+
+    const suffix = randomUUID()
+    const fileName = `csp-browser-smoke-${suffix}.png`
+    const imageBuffer = await sharp({
+      create: {
+        width: 16,
+        height: 16,
+        channels: 3,
+        background: { r: 40, g: 90, b: 150 },
+      },
+    })
+      .png()
+      .toBuffer()
+
+    const uploadResponsePromise = page.waitForResponse(
+      (response) => {
+        const url = new URL(response.url())
+        return url.origin === baseOrigin && url.pathname === '/api/media' && response.request().method() === 'POST'
+      },
+      { timeout: 60_000 },
+    )
+
+    await page.locator('input[type="file"]').first().setInputFiles({
+      name: fileName,
+      mimeType: 'image/png',
+      buffer: imageBuffer,
+    })
+    await page.getByRole('button', { name: /^save$/i }).first().click()
+
+    const uploaded = await uploadResponsePromise
+    expect([200, 201]).toContain(uploaded.status())
+    const uploadBody = (await uploaded.json()) as { doc?: { id?: string | number; filename?: string } }
+    mediaId = uploadBody.doc?.id
+    mediaFilename = uploadBody.doc?.filename
+    expect(mediaId).toBeDefined()
+    expect(mediaFilename).toBeTruthy()
+    await assertNoCSPViolations(page)
+
+    const slug = `csp-browser-smoke-${suffix}`
+    const title = `CSP Browser Smoke ${suffix.slice(0, 8)}`
+    const content = {
+      root: {
+        type: 'root',
+        version: 1,
+        direction: 'ltr',
+        format: '',
+        indent: 0,
+        children: [
+          {
+            type: 'paragraph',
+            version: 1,
+            direction: 'ltr',
+            format: '',
+            indent: 0,
+            children: [
+              {
+                type: 'text',
+                version: 1,
+                text: 'Browser CSP smoke article content.',
+                format: 0,
+                detail: 0,
+                mode: 'normal',
+                style: '',
+              },
+            ],
+          },
+        ],
+      },
+    }
+
+    const created = await browserAPI(page, 'POST', '/api/articles?locale=ar', {
+      title,
+      slug,
+      summary: 'Automated browser CSP smoke article.',
+      content,
+      coverImage: mediaId,
+      _status: 'draft',
+    })
+    expect(created.status, JSON.stringify(created.body)).toBe(201)
+    articleId = (
+      created.body as { doc?: { id?: string | number } }
+    ).doc?.id
+    expect(articleId).toBeDefined()
+
+    const approved = await browserAPI(
+      page,
+      'PATCH',
+      `/api/articles/${articleId}?locale=ar`,
+      { reviewStatus: 'approved' },
+    )
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200)
+
+    const published = await browserAPI(
+      page,
+      'PATCH',
+      `/api/articles/${articleId}?locale=ar`,
+      { _status: 'published', publishedAt: new Date().toISOString() },
+    )
+    expect(published.status, JSON.stringify(published.body)).toBe(200)
+
+    const articleResponse = await page.goto(`/articles/${slug}`, {
+      waitUntil: 'domcontentloaded',
+    })
+    assertCurrentCSP(articleResponse)
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+    await expect(page.getByText('Browser CSP smoke article content.')).toBeVisible()
+    await expect(page.locator('script[type="application/ld+json"]').first()).toBeAttached()
+
+    const coverImage = page.locator(`img[src*="${mediaFilename}"]`).first()
+    await expect(coverImage).toBeVisible()
+    await expect
+      .poll(async () => coverImage.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0)
+
+    const imageSource = await coverImage.getAttribute('src')
+    expect(imageSource).toBeTruthy()
+    expect(new URL(imageSource!, baseURL).origin).toBe(baseOrigin)
+
+    await page.evaluate(() => document.fonts.ready)
+    await assertNoCSPViolations(page)
+
+    expect(fontRequests).toContain('https://fonts.googleapis.com')
+    expect(pageErrors).toEqual([])
+    expect(sameOriginFailures).toEqual([])
+    expect(serverErrors).toEqual([])
+
+    console.info(
+      'CSP_BROWSER_INVENTORY',
+      JSON.stringify({
+        fontOrigins: [...new Set(fontRequests)],
+        mediaOrigin: new URL(imageSource!, baseURL).origin,
+        jsonLdPresent: true,
+        cspViolations: [],
+      }),
+    )
+  } finally {
+    if (articleId !== undefined) {
+      await browserAPI(page, 'DELETE', `/api/articles/${articleId}?locale=ar`).catch(() => undefined)
+    }
+    if (mediaId !== undefined) {
+      await browserAPI(page, 'DELETE', `/api/media/${mediaId}`).catch(() => undefined)
+    }
+  }
+})
