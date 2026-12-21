@@ -4,10 +4,14 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 @@ -12,1 +12,1 @@
 -export const getAfterChangeHook = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
 +const getAfterChangeHookUnsafe = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
-@@ -157,1 +157,120 @@
+@@ -157,1 +157,164 @@
 -//# sourceMappingURL=afterChange.js.map
 +export const getAfterChangeHook = (options)=>async (args)=>{
 +    const { adapter, collection, collectionPrefix, useCompositePrefixes } = options;
++    const registryKey = Symbol.for('compass.cloudStorageAdapters');
++    const runtime = globalThis;
++    const registry = runtime[registryKey] || (runtime[registryKey] = new Map());
++    registry.set(collection.slug, { adapter, collection });
 +    const { doc, operation, previousDoc, req } = args;
 +    if (req.context?.skipCloudStorage) {
 +        return getAfterChangeHookUnsafe(options)(args);
@@ -48,10 +52,25 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +            state.errors.push(new Error('Cloud storage upload would overwrite an object still referenced by the previous document.'));
 +            return { __compassUploadFailure: true };
 +        }
-+        if (!state.files.some((item)=>item.storageFilePath === storageFilePath)) {
-+            state.files.push({ filename: file.filename, storageFilePath });
-+        }
 +        try {
++            if (!state.files.some((item)=>item.storageFilePath === storageFilePath)) {
++                const cleanupJob = await originalPayload.jobs.queue({
++                    task: 'cleanupCloudStorageObject',
++                    input: {
++                        filename: file.filename,
++                        mediaId: String(doc.id),
++                        storageFilePath
++                    },
++                    queue: 'storage-cleanup',
++                    waitUntil: new Date(Date.now() + 15 * 60 * 1000),
++                    overrideAccess: true
++                });
++                state.files.push({
++                    filename: file.filename,
++                    storageFilePath,
++                    cleanupJobId: cleanupJob.id
++                });
++            }
 +            const result = await adapter.handleUpload(uploadArgs);
 +            if (result && typeof result === 'object') {
 +                const metadata = { ...result };
@@ -92,6 +111,13 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +        if (state.errors.length > 0) {
 +            throw state.errors[0];
 +        }
++        await Promise.all(state.files.map((file)=>originalPayload.delete({
++            collection: 'payload-jobs',
++            id: file.cleanupJobId,
++            depth: 0,
++            overrideAccess: true,
++            req
++        })));
 +        return result;
 +    } catch (error) {
 +        for (const metadata of state.metadataResults) {
@@ -111,11 +137,29 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +                    });
 +                })
 +            );
-+            for (const cleanupResult of cleanupResults) {
-+                if (cleanupResult.status === 'rejected') {
++            for (let index = 0; index < cleanupResults.length; index++) {
++                const cleanupResult = cleanupResults[index];
++                const cleanupJobId = state.files[index].cleanupJobId;
++                if (cleanupResult.status === 'fulfilled') {
++                    try {
++                        await originalPayload.delete({
++                            collection: 'payload-jobs',
++                            id: cleanupJobId,
++                            depth: 0,
++                            overrideAccess: true
++                        });
++                    } catch (error) {
++                        req.payload.logger.error({
++                            errorName: typeof error?.name === 'string' ? error.name : 'Error',
++                            msg: 'Failed to finalize a cloud-storage cleanup job after immediate compensation.'
++                        });
++                    }
++                } else {
++                    const cleanupError = cleanupResult.reason;
 +                    req.payload.logger.error({
-+                        err: cleanupResult.reason,
-+                        msg: 'Failed to compensate a cloud-storage upload after an operation error.'
++                        errorName: typeof cleanupError?.name === 'string' ? cleanupError.name : 'Error',
++                        errorCode: typeof cleanupError?.code === 'string' ? cleanupError.code : undefined,
++                        msg: 'Immediate cloud-storage compensation failed; a durable cleanup job remains queued.'
 +                    });
 +                }
 +            }
