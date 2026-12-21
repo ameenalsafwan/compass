@@ -500,6 +500,9 @@ export async function restoreBackup(options: {
     await validateArchiveEntries(mediaArchive)
     await validateArchiveEntries(migrationsArchive)
 
+    const connection = parsePgConnection(options.restoreDatabaseUrl)
+    await assertDatabaseIsEmpty(connection)
+
     await mkdir(path.dirname(outputRoot), { recursive: true })
     await ensureDirectoryDoesNotExist(outputRoot)
     await mkdir(outputRoot)
@@ -531,8 +534,6 @@ export async function restoreBackup(options: {
       mode: 0o600,
     })
 
-    const connection = parsePgConnection(options.restoreDatabaseUrl)
-    await assertDatabaseIsEmpty(connection)
     await runCommand('pg_restore', [
       ...connection.args,
       '--no-owner',
