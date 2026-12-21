@@ -263,7 +263,9 @@ test('admin login, editor navigation, media upload, and public article rendering
     assertCurrentCSP(articleResponse)
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
     await expect(page.getByText('Browser CSP smoke article content.')).toBeVisible()
-    await expect(page.locator('script[type="application/ld+json"]').first()).toBeAttached()
+    const jsonLdScript = page.locator('script[type="application/ld+json"]').first()
+    await expect(jsonLdScript).toBeAttached()
+    await expect(jsonLdScript).toContainText(title)
 
     const coverImage = page.locator(`img[src*="${mediaFilename}"]`).first()
     await expect(coverImage).toBeVisible()
