@@ -186,6 +186,34 @@ async function main(): Promise<void> {
       '--command',
       'DROP FUNCTION public.restore_sentinel_function(); DROP TYPE public.restore_sentinel_type; DROP STATISTICS public.restore_sentinel_stats; DROP TABLE public.restore_sentinel_stats_table; DROP TEXT SEARCH DICTIONARY public.restore_sentinel_dictionary',
     ], target.env)
+    await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      "CREATE FUNCTION public.restore_sentinel_event_handler() RETURNS event_trigger LANGUAGE plpgsql AS $ BEGIN NULL; END $; CREATE EVENT TRIGGER restore_sentinel_event_trigger ON ddl_command_start EXECUTE FUNCTION public.restore_sentinel_event_handler(); ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO PUBLIC; CREATE PUBLICATION restore_sentinel_publication; CREATE FOREIGN DATA WRAPPER restore_sentinel_fdw; CREATE SERVER restore_sentinel_server FOREIGN DATA WRAPPER restore_sentinel_fdw; SELECT lo_create(424242)",
+    ], target.env)
+    await assert.rejects(restoreBackup({ backupEncryptionKey: encryptionKey, backupFile, confirmIsolatedTarget: true, restoreDatabaseUrl: targetUrl.toString(), restoreRoot: path.join(temporaryDirectory, 'non-empty-catalog-objects-restore') }), /Restore target database must be empty/)
+    const preservedCatalogObjects = await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--tuples-only',
+      '--no-align',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      "SELECT (SELECT count(*) FROM pg_event_trigger WHERE evtname = 'restore_sentinel_event_trigger')::text || ':' || (SELECT count(*) FROM pg_default_acl WHERE defaclnamespace = 'public'::regnamespace AND defaclobjtype = 'r')::text || ':' || (SELECT count(*) FROM pg_publication WHERE pubname = 'restore_sentinel_publication')::text || ':' || (SELECT count(*) FROM pg_foreign_data_wrapper WHERE fdwname = 'restore_sentinel_fdw')::text || ':' || (SELECT count(*) FROM pg_foreign_server WHERE srvname = 'restore_sentinel_server')::text || ':' || (SELECT count(*) FROM pg_largeobject_metadata WHERE oid = 424242)::text",
+    ], target.env)
+    assert.equal(preservedCatalogObjects.stdout.trim(), '1:1:1:1:1:1')
+    await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      "DROP EVENT TRIGGER restore_sentinel_event_trigger; DROP FUNCTION public.restore_sentinel_event_handler(); ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT ON TABLES FROM PUBLIC; DROP PUBLICATION restore_sentinel_publication; DROP SERVER restore_sentinel_server; DROP FOREIGN DATA WRAPPER restore_sentinel_fdw; SELECT lo_unlink(424242)",
+    ], target.env)
 
     const restored = await restoreBackup({
       backupEncryptionKey: encryptionKey,
@@ -241,7 +269,7 @@ async function main(): Promise<void> {
     assert.equal(await readFile(sentinel, 'utf8'), 'existing-data-must-not-be-deleted')
 
     process.stdout.write(
-      'Backup/restore smoke passed: encrypted PostgreSQL dump, media archive, manifest integrity, isolated restore, tamper rejection, and non-destructive output guard.\n',
+      'Backup/restore smoke passed: encrypted PostgreSQL dump, media archive, manifest integrity, isolated restore, tamper rejection, non-empty catalog rejection, and non-destructive output guard.\n',
     )
   } finally {
     if (targetDatabaseCreated) {
