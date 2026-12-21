@@ -14,6 +14,8 @@ declare global {
   }
 }
 
+type JSONValue = string | number | boolean | null | JSONValue[] | { [key: string]: JSONValue }
+
 type APIResult = {
   status: number
   body: unknown
@@ -40,7 +42,7 @@ const browserAPI = async (
   page: Page,
   method: string,
   path: string,
-  data?: Record<string, unknown>,
+  data?: Record<string, JSONValue>,
 ): Promise<APIResult> =>
   page.evaluate(
     async ({ requestMethod, requestPath, requestData }) => {
@@ -163,7 +165,11 @@ test('admin login, editor navigation, media upload, and public article rendering
     const uploadResponsePromise = page.waitForResponse(
       (response) => {
         const url = new URL(response.url())
-        return url.origin === baseOrigin && url.pathname === '/api/media' && response.request().method() === 'POST'
+        return (
+          url.origin === baseOrigin &&
+          url.pathname === '/api/media' &&
+          response.request().method() === 'POST'
+        )
       },
       { timeout: 60_000 },
     )
@@ -226,7 +232,7 @@ test('admin login, editor navigation, media upload, and public article rendering
       slug,
       summary: 'Automated browser CSP smoke article.',
       content,
-      coverImage: mediaId,
+      coverImage: mediaId!,
       _status: 'draft',
     })
     expect(created.status, JSON.stringify(created.body)).toBe(201)
