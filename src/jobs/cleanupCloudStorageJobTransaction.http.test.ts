@@ -22,13 +22,13 @@ test('cleanup job deletion follows the surrounding Payload transaction', async (
     })
 
   const rollbackJob = await makeJob()
-  let rollbackTransactionID: string | null | undefined
+  let rollbackTransactionID: string | number | null | undefined
 
   try {
     rollbackTransactionID = await payload.db.beginTransaction()
     assert.ok(rollbackTransactionID)
     const rollbackReq = await createLocalReq(
-      { req: { transactionID: rollbackTransactionID } },
+      { req: { transactionID: String(rollbackTransactionID) } },
       payload,
     )
     await payload.delete({
@@ -69,7 +69,7 @@ test('cleanup job deletion follows the surrounding Payload transaction', async (
     const commitTransactionID = await payload.db.beginTransaction()
     assert.ok(commitTransactionID)
     const commitReq = await createLocalReq(
-      { req: { transactionID: commitTransactionID } },
+      { req: { transactionID: String(commitTransactionID) } },
       payload,
     )
     await payload.delete({
