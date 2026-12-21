@@ -15,7 +15,8 @@
     "test": "node --import tsx --test src/*/*.test.ts",
     "test:e2e": "playwright test",
     "backup:create": "tsx scripts/backup-restore.ts backup",
-    "backup:restore": "tsx scripts/backup-restore.ts restore"
+    "backup:restore": "tsx scripts/backup-restore.ts restore",
+    "prepare:e2e-schema": "tsx scripts/prepare-e2e-schema.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.97.0",
