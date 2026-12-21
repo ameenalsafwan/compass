@@ -3,11 +3,17 @@ import path from 'node:path'
 import type { CollectionConfig, PayloadRequest, SanitizedCollectionConfig } from 'payload'
 
 const contextKey = '__compassMediaUploadCompensation'
+const cleanupGracePeriodMs = 15 * 60 * 1000
+
+type CapturedFile = {
+  filename: string
+  cleanupJobId: string | number
+}
 
 type CapturedUpload = {
-  filenames: string[]
+  files: CapturedFile[]
   staticDir: string
-  transactionActive: true
+  transactionActive: boolean
 }
 
 type UploadData = {
@@ -17,6 +23,31 @@ type UploadData = {
 
 const getContext = (req: PayloadRequest): Record<string, unknown> =>
   req.context as Record<string, unknown>
+
+const isSafeFilename = (filename: string): boolean =>
+  Boolean(filename) &&
+  filename !== '.' &&
+  filename !== '..' &&
+  !filename.includes('/') &&
+  !filename.includes('\\')
+
+const deleteCleanupJob = async ({
+  jobId,
+  req,
+  transactional,
+}: {
+  jobId: string | number
+  req: PayloadRequest
+  transactional: boolean
+}): Promise<void> => {
+  await req.payload.delete({
+    collection: 'payload-jobs',
+    id: jobId,
+    depth: 0,
+    overrideAccess: true,
+    ...(transactional ? { req } : {}),
+  })
+}
 
 export const captureMediaUploadForCompensation = async ({
   collection,
@@ -42,11 +73,6 @@ export const captureMediaUploadForCompensation = async ({
   const transactionID = req.transactionID
   const activeTransaction =
     transactionID instanceof Promise ? await transactionID : transactionID
-
-  if (!activeTransaction) {
-    return
-  }
-
   const uploadData = data as UploadData | undefined
   const filenames = [
     uploadData?.filename,
@@ -60,12 +86,54 @@ export const captureMediaUploadForCompensation = async ({
   const context = getContext(req)
   const existing = context[contextKey] as CapturedUpload | undefined
   const staticDir = upload.staticDir || collection.slug
+  if (existing && existing.staticDir !== staticDir) {
+    throw new Error('A single media operation cannot span multiple local upload directories.')
+  }
 
-  context[contextKey] = {
-    filenames: [...new Set([...(existing?.filenames ?? []), ...filenames])],
-    staticDir,
-    transactionActive: true,
-  } satisfies CapturedUpload
+  const files = [...(existing?.files ?? [])]
+  const knownFilenames = new Set(files.map((file) => file.filename))
+
+  for (const filename of [...new Set(filenames)]) {
+    if (!isSafeFilename(filename) || knownFilenames.has(filename)) {
+      continue
+    }
+
+    const cleanupJob = await req.payload.jobs.queue({
+      task: 'cleanupLocalMediaFile',
+      input: { filename, staticDir },
+      queue: 'storage-cleanup',
+      waitUntil: new Date(Date.now() + cleanupGracePeriodMs),
+      overrideAccess: true,
+    })
+
+    files.push({ filename, cleanupJobId: cleanupJob.id })
+    knownFilenames.add(filename)
+    context[contextKey] = {
+      files,
+      staticDir,
+      transactionActive: existing?.transactionActive ?? Boolean(activeTransaction),
+    } satisfies CapturedUpload
+  }
+}
+
+export const finalizeMediaUploadCompensation = async ({
+  req,
+}: {
+  req: PayloadRequest
+}): Promise<void> => {
+  const context = getContext(req)
+  const captured = context[contextKey] as CapturedUpload | undefined
+  if (!captured) {
+    return
+  }
+
+  if (captured.transactionActive) {
+    for (const file of captured.files) {
+      await deleteCleanupJob({ jobId: file.cleanupJobId, req, transactional: true })
+    }
+  }
+
+  delete context[contextKey]
 }
 
 export const cleanupFailedMediaUpload = async ({
@@ -81,7 +149,7 @@ export const cleanupFailedMediaUpload = async ({
 
   const context = getContext(req)
   const captured = context[contextKey] as CapturedUpload | undefined
-  if (!captured?.transactionActive) {
+  if (!captured) {
     return
   }
 
@@ -99,20 +167,14 @@ export const cleanupFailedMediaUpload = async ({
 
   const directory = path.resolve(captured.staticDir)
   const results = await Promise.allSettled(
-    captured.filenames.map(async (filename) => {
-      if (
-        !filename ||
-        filename === '.' ||
-        filename === '..' ||
-        filename.includes('/') ||
-        filename.includes('\\')
-      ) {
-        return
+    captured.files.map(async ({ filename, cleanupJobId }) => {
+      if (!isSafeFilename(filename)) {
+        throw new Error('Unsafe media filename in upload compensation context.')
       }
 
       const filePath = path.resolve(directory, filename)
       if (path.dirname(filePath) !== directory) {
-        return
+        throw new Error('Media upload compensation path escaped its configured directory.')
       }
 
       try {
@@ -122,6 +184,8 @@ export const cleanupFailedMediaUpload = async ({
           throw error
         }
       }
+
+      await deleteCleanupJob({ jobId: cleanupJobId, req, transactional: false })
     }),
   )
 
@@ -129,9 +193,11 @@ export const cleanupFailedMediaUpload = async ({
 
   for (const result of results) {
     if (result.status === 'rejected') {
+      const error = result.reason
       req.payload.logger.error({
-        err: result.reason,
-        msg: 'Failed to remove a media file after a database transaction rollback.',
+        errorName: typeof error?.name === 'string' ? error.name : 'Error',
+        errorCode: typeof error?.code === 'string' ? error.code : undefined,
+        msg: 'Immediate local media cleanup failed; a durable cleanup job remains queued.',
       })
     }
   }
