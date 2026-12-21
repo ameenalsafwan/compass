@@ -771,9 +771,10 @@ test('media rights are enforced through the Payload REST handlers', async () => 
     assert.equal(reverifiedDoc.rightsVerified, true)
     assert.ok(reverifiedDoc.rightsReviewedAt)
 
-    const adminMedia = await uploadMedia(tokens.get('administrator')!, false, spoofedDate)
-    assert.equal(adminMedia.rightsVerified, false)
-    assert.equal(adminMedia.rightsReviewedAt ?? null, null)
+    const adminMedia = await uploadMedia(tokens.get('administrator')!, true, spoofedDate)
+    assert.equal(adminMedia.rightsVerified, true)
+    assert.ok(adminMedia.rightsReviewedAt)
+    assert.notEqual(adminMedia.rightsReviewedAt, spoofedDate)
 
     const adminVerification = await jsonRequest(
       'PATCH',
