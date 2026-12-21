@@ -573,3 +573,12 @@
 - Nodemailer يدعم SMTP وأي transport مخصص؛ Resend يستخدم REST API. كلاهما يتطلب هوية مرسل صريحة، وتظل بيانات الاعتماد server-only.
 - وثّقت `docs/EMAIL_DELIVERY_REVIEW.md` ضوابط استعادة كلمة المرور: generic response، انتهاء الرمز واستخدامه مرة واحدة، مراجعة إبطال الجلسات، حد الطلبات، حماية السجلات، وفشل التسليم.
 - لم تتم إضافة adapter أو اعتماد أو سر أو مرسل؛ لم يُعتمد مزود أو نطاق أو بيئة نشر. تبقى Issue #43 مفتوحة حتى صدور قرار تشغيلي وإثبات التسليم الفعلي في بيئة غير إنتاجية.
+
+
+## 64. إصلاح سباق الكتابة الجزئية للتخزين المحلي — 2026-12-21
+
+- دُمج PR #61 في `main` بالالتزام `02bb1cb50e6a0ec17a819b84e30082aabddc4543`.
+- أضيفت رقعة pnpm محدودة لـ`payload@3.97.0` تستهدف الملف المنشور `dist/uploads/uploadFiles.js`، وتستبدل الرفض المبكر لـ`Promise.all` بـ`Promise.allSettled`. لا يظهر `FileUploadError` إلا بعد انتهاء جميع كتابات الملفات الشقيقة؛ عندها فقط يمكن أن يبدأ مسار rollback و`afterError` والتنظيف المحلي.
+- أضيف `src/lib/upload-files-race.test.ts` باختبار حتمي يتحكم في كتابة بطيئة وكتابة فاشلة وكتابة ناجحة، ويثبت أن عملية الرفع لا ترفض قبل اكتمال الكتابة البطيئة.
+- اجتازت الفحوص: frozen dependency install، production dependency audit، TypeScript، جميع الاختبارات، production build، Documentation validation، Secret scanning.
+- نطاق الإصلاح هو سباق الكتابة المحلية فقط. لا يغطي S3 adapter، أو Local API، أو انقطاع العملية، أو فشل حذف الملفات؛ تبقى Issue #45 مفتوحة لهذه الفجوات وقياس الذاكرة/التزامن.
