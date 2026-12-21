@@ -84,7 +84,7 @@ export async function runCloudStorageCleanup({
 
 export const cleanupCloudStorageObjectTask: TaskConfig<'cleanupCloudStorageObject'> = {
   slug: 'cleanupCloudStorageObject',
-  retries: 8,
+  retries: { attempts: 8, backoff: { type: 'exponential', delay: 60_000 } },
   concurrency: ({ input }) => (input as unknown as CleanupInput).storageFilePath,
   inputSchema: [
     { name: 'filename', type: 'text', required: true },
