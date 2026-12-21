@@ -619,3 +619,12 @@
 - السياسة الحالية لا تحتوي `default-src` أو `script-src` أو `style-src` أو `img-src` أو `font-src` أو `connect-src`؛ هي baseline جزئي وليست CSP صارمة.
 - لم تُضف report-only أو report-uri/report-to لعدم وجود collector/retention destination معتمد. لم تتغير رؤوس الاستجابة.
 - الخطوة التالية: Playwright/Chromium browser smoke tests لـadmin login/editor navigation/media upload/public article مع التقاط console/network/CSP violation events، قبل أي سياسة أشد.
+
+
+## 69. إضافة اختبارات CSP داخل متصفح حقيقي — 2026-12-21
+
+- أضيف `@playwright/test@1.66.1` كاعتماد تطوير مثبت مع Chromium فقط، و`playwright.config.ts` و`e2e/csp-browser-smoke.spec.ts`.
+- الاختبار ينشئ مدير E2E معزولاً في PostgreSQL، ويسجل الدخول إلى Payload admin، ويتنقل إلى Articles، ويرفع صورة PNG مولدة داخل الاختبار مع بيانات حقوق صريحة، ثم ينشئ مقالاً ويعتمده وينشره عبر جلسة المدير ويختبر عرضه العام وصورة الغلاف وJSON-LD.
+- يجمع الاختبار CSP response headers و`securitypolicyviolation` وpage errors وsame-origin request/server failures وطلبات Google Fonts وأصل صورة Payload.
+- أضيف `.github/workflows/browser-smoke.yml` بمخدم PostgreSQL مؤقت وأسرار عشوائية خاصة بالـCI، ولا يعتمد على مزود تخزين أو تقرير خارجي. أضيفت مخرجات Playwright إلى `.gitignore`.
+- لا تتغير رؤوس CSP ولا يضاف report-only؛ الاختبار يثبت baseline الحالي فقط. نتائج CI النهائية مطلوبة قبل اعتبار smoke suite معتمدة.
