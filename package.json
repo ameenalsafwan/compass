@@ -13,7 +13,8 @@
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "payload": "payload",
     "test": "node --import tsx --test src/*/*.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "prepare:e2e-schema": "tsx scripts/prepare-e2e-schema.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.97.0",
