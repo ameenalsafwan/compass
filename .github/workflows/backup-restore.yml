@@ -1,0 +1,81 @@
+name: Backup restore drill
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lib/backup-envelope.ts'
+      - 'src/lib/backup-envelope.test.ts'
+      - 'scripts/backup-restore.ts'
+      - 'scripts/backup-restore-smoke.ts'
+      - 'docs/BACKUP_RECOVERY_PLAN.md'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/backup-restore.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/lib/backup-envelope.ts'
+      - 'src/lib/backup-envelope.test.ts'
+      - 'scripts/backup-restore.ts'
+      - 'scripts/backup-restore-smoke.ts'
+      - 'docs/BACKUP_RECOVERY_PLAN.md'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/backup-restore.yml'
+
+concurrency:
+  group: compass-backup-restore-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-restore-drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18-trixie
+        env:
+          POSTGRES_DB: compass
+          POSTGRES_USER: compass
+          POSTGRES_PASSWORD: compass_backup_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U compass -d compass"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://compass:compass_backup_ci_password@localhost:5432/compass
+      BACKUP_RESTORE_SMOKE: 'YES'
+      RELEASE_SHA: ${{ github.sha }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 10.34.10
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26.13.1
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install PostgreSQL 18 client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-18
+          pg_dump --version
+          pg_restore --version
+      - name: Create ephemeral backup encryption key
+        run: echo "BACKUP_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Run isolated PostgreSQL and media restore drill
+        run: pnpm exec tsx scripts/backup-restore-smoke.ts
