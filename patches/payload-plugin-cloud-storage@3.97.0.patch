@@ -4,7 +4,7 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 @@ -12,1 +12,1 @@
 -export const getAfterChangeHook = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
 +const getAfterChangeHookUnsafe = ({ adapter, collection, collectionPrefix, useCompositePrefixes })=>async ({ doc, operation, previousDoc, req })=>{
-@@ -157,1 +157,164 @@
+@@ -157,1 +157,166 @@
 -//# sourceMappingURL=afterChange.js.map
 +export const getAfterChangeHook = (options)=>async (args)=>{
 +    const { adapter, collection, collectionPrefix, useCompositePrefixes } = options;
@@ -111,13 +111,15 @@ diff --git a/dist/hooks/afterChange.js b/dist/hooks/afterChange.js
 +        if (state.errors.length > 0) {
 +            throw state.errors[0];
 +        }
-+        await Promise.all(state.files.map((file)=>originalPayload.delete({
-+            collection: 'payload-jobs',
-+            id: file.cleanupJobId,
-+            depth: 0,
-+            overrideAccess: true,
-+            req
-+        })));
++        for (const file of state.files) {
++            await originalPayload.delete({
++                collection: 'payload-jobs',
++                id: file.cleanupJobId,
++                depth: 0,
++                overrideAccess: true,
++                req
++            });
++        }
 +        return result;
 +    } catch (error) {
 +        for (const metadata of state.metadataResults) {
