@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { allowRoles, roleOf } from '../access/roles'
 import { recordAuditEvent } from '../lib/audit-event'
+import { markStaffLoginAttempt } from '../lib/staff-login-failure-monitor'
 
 export const StaffUsers: CollectionConfig = {
   slug: 'staff-users',
@@ -39,6 +40,13 @@ export const StaffUsers: CollectionConfig = {
     },
   ],
   hooks: {
+    beforeOperation: [
+      ({ operation, req }) => {
+        if (operation === 'login') {
+          markStaffLoginAttempt(req)
+        }
+      },
+    ],
     afterLogin: [
       async ({ req, user }) => {
         await recordAuditEvent({

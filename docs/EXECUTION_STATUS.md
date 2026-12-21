@@ -619,3 +619,11 @@
 - السياسة الحالية لا تحتوي `default-src` أو `script-src` أو `style-src` أو `img-src` أو `font-src` أو `connect-src`؛ هي baseline جزئي وليست CSP صارمة.
 - لم تُضف report-only أو report-uri/report-to لعدم وجود collector/retention destination معتمد. لم تتغير رؤوس الاستجابة.
 - الخطوة التالية: Playwright/Chromium browser smoke tests لـadmin login/editor navigation/media upload/public article مع التقاط console/network/CSP violation events، قبل أي سياسة أشد.
+
+## 69. رصد فشل تسجيل دخول الموظفين — 2026-12-21
+
+- أُضيف تمييز طلبات login لمجموعة staff-users عبر `beforeOperation` في Payload 3.97.0، والتقاط أخطاء `AuthenticationError` و`LockedAuth` عبر root `afterError` لمسارات HTTP.
+- تسجل المراقبة أحداثاً منظمة من دون بريد أو اسم مستخدم أو معرف حساب أو IP أو headers/body أو كلمة مرور أو JWT أو cookies. لا تُنشأ AuditEvents لممثل مجهول ولا يُستنتج الحساب من قيمة الإدخال.
+- أضيف تجميع محدود داخل العملية: سجل واحد لكل فئة (`invalid_credentials` و`locked_account`) في نافذة 60 ثانية، مع عدّ المحاولات المكبوتة في السجل التالي. لا يتغير سلوك قفل Payload (5 محاولات، 10 دقائق).
+- اختبارات الوحدة تغطي التصنيف والتجميع وفشل logger؛ واختبار HTTP على PostgreSQL يغطي حساباً موجوداً بكلمة مرور خاطئة، وحساباً غير موجود، ومحاولة الدخول بعد القفل، ويتحقق من غياب البيانات الحساسة من السجلات.
+- حدود التنفيذ: العدادات محلية لكل عملية وتُعاد عند إعادة التشغيل؛ لا يوجد تجميع عالمي بين العمال أو تنبيه/احتفاظ مركزي معتمد. وثيقة التفاصيل: `docs/STAFF_LOGIN_MONITORING.md`، والمتابعة Issue #22.
