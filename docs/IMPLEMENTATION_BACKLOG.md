@@ -245,3 +245,6 @@
 
 
 - 2026-12-21 | أُعيد فرز مرشحي MFA المنشورين: `payload-totp` لا يجتاز شرط تشفير السر وفق مراجعة المصدر المسجلة؛ `@purposeinplay/payload-totp` يعلن التشفير والذرية لكن لا يزال يحتاج تدقيق مصدر وإثبات فرض API؛ `@extantape/payload-plugin-mfa` ما زال مبكراً واختباراتُه المنشورة على MongoDB لا PostgreSQL، ومسار الاسترداد MongoDB فقط. أضيفت `docs/MFA_CANDIDATE_REVIEW.md`. لا حزمة معتمدة ولا اعتماد/ترحيل جديد؛ Issue #24 مفتوحة حتى اجتياز اختبار المصدر وPostgreSQL وفرض الأدوار والجلسات.
+
+
+- 2026-12-21 | تأكد مسار البريد الرسمي لـPayload 3.97.0 عبر `@payloadcms/email-nodemailer@3.97.0` (SMTP/custom transport) و`@payloadcms/email-resend@3.97.0` (REST API)، وكلاهما MIT. أضيفت `docs/EMAIL_DELIVERY_REVIEW.md` لتسجيل الضوابط وبوابة اعتماد المزود. لا اختيار لمزود أو نطاق أو مرسل، ولا إضافة اعتماد/أسرار قبل اعتماد البيئة والهوية التشغيلية؛ Issue #43 مفتوحة.
