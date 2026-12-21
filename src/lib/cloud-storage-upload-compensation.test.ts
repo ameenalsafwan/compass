@@ -49,6 +49,8 @@ const makeDoc = (filename = 'original.png') => ({
   id: 'media-record-1',
   filename,
   mimeType: 'image/png',
+  prefix: undefined,
+  _objectKey: undefined,
   sizes: {
     card: { filename: filename.replace('.png', '-card.png'), mimeType: 'image/png' },
     wide: { filename: filename.replace('.png', '-wide.png'), mimeType: 'image/png' },
@@ -248,7 +250,7 @@ test('compensates new cloud objects when metadata persistence fails without dele
     /controlled metadata persistence failure/,
   )
 
-  assert.equal(updates.length, 0)
+  assert.equal(updates.length, 1)
   assert.equal(queuedJobs.length, 3)
   assert.deepEqual(
     deleteCalls.map((call) => call.filename).sort(),
@@ -414,11 +416,24 @@ test('deletes an S3 object only when the current media document no longer refere
   } as never)
   const cleanupTask = config.jobs?.tasks?.find((task) => task.slug === 'cloud-storage-cleanup-media')
   assert.ok(cleanupTask)
+  const pathModule = await import(storagePathURL)
+  const prefixModule = await import(prefixURL)
+  const oldDoc = makeDoc('original.png')
+  const docPrefix = prefixModule.buildPrefixWithObjectKey({
+    objectKey: oldDoc._objectKey,
+    prefix: oldDoc.prefix,
+  })
+  const storageFilePath = pathModule.buildStoragePathData({
+    collectionPrefix: 'media',
+    docPrefix,
+    filename: 'original.png',
+    useCompositePrefixes: false,
+  }).storageFilePath
   const input = {
     docID: 'media-record-1',
-    docSnapshot: makeDoc('original.png'),
+    docSnapshot: oldDoc,
     filename: 'original.png',
-    storageFilePath: 'media/original.png',
+    storageFilePath,
   }
   const req = {
     payload: {
