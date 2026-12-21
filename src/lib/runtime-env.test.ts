@@ -68,7 +68,7 @@ test('accepts complete optional S3 configuration', () => {
     ...validEnvironment,
     S3_BUCKET: 'compass-media',
     S3_REGION: 'eu-west-1',
-    S3_ACCESS_KEY_ID: 'AKIAEXAMPLEKEYID1234',
+    S3_ACCESS_KEY_ID: 'compass-test-access-id-123456789',
     S3_SECRET_ACCESS_KEY: 's3-secret-credential-distinct-0123456789',
     S3_ENDPOINT: 'https://s3.example.test',
   }, true), [])
@@ -226,7 +226,7 @@ test('rejects reused production credentials', () => {
     ...validEnvironment,
     S3_BUCKET: 'compass-media',
     S3_REGION: 'eu-west-1',
-    S3_ACCESS_KEY_ID: 'AKIAEXAMPLEKEYID1234',
+    S3_ACCESS_KEY_ID: 'compass-test-access-id-123456789',
     S3_SECRET_ACCESS_KEY: validEnvironment.CRON_SECRET,
   }, true), [
     'S3_SECRET_ACCESS_KEY must not reuse another production secret',
@@ -264,7 +264,7 @@ test('production secret validation errors never disclose database or storage sec
     PAYLOAD_SECRET: sharedSecret,
     S3_BUCKET: 'compass-media',
     S3_REGION: 'eu-west-1',
-    S3_ACCESS_KEY_ID: 'AKIAEXAMPLEKEYID1234',
+    S3_ACCESS_KEY_ID: 'compass-test-access-id-123456789',
     S3_SECRET_ACCESS_KEY: sharedSecret,
   }, true).join(' ')
 
