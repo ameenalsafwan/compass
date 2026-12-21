@@ -108,9 +108,12 @@ export const getBootstrapCredentialErrors = (env: Environment): string[] => {
   let databasePassword: string | undefined
 
   try {
-    databasePassword = env.DATABASE_URL
-      ? decodeURIComponent(new URL(env.DATABASE_URL).password)
-      : undefined
+    const encodedPassword = env.DATABASE_URL ? new URL(env.DATABASE_URL).password : ''
+    try {
+      databasePassword = decodeURIComponent(encodedPassword)
+    } catch {
+      databasePassword = encodedPassword
+    }
   } catch {
     databasePassword = undefined
   }
