@@ -52,3 +52,21 @@ A successful CI run for one commit is a verification checkpoint, not an instruct
 - If CI fails, fix the root cause and rerun it; do not treat a failed or pending check as completion.
 - Stop only when a genuine external dependency, missing owner decision, permission boundary, unavailable execution capability, or hard session/tool limit prevents responsible progress. Record the exact blocker and the next concrete action in the repository backlog or execution log.
 - Before ending, leave the repository in a coherent state, with no unverified claims and with the next task obvious from the backlog. Do not ask the owner to prompt continuation again.
+
+
+## Visibility-independent development and batched environment verification
+
+This is a standing execution rule approved by the project owner. It applies to every future COMPASS work session and must be followed without requiring the owner to repeat it.
+
+1. **Keep development moving.** Do not let a GitHub repository visibility or permission check block work that is independent of that check. Continue implementation, refactoring, documentation, static analysis, unit tests, integration tests that can run locally, type checking, and other safe validation.
+2. **Separate environment-dependent checks.** Maintain an explicit list of checks that genuinely depend on repository visibility or GitHub access. Defer only those checks, not the underlying development or all testing. Do not label a deferred check as passed or a feature as fully verified.
+3. **Batch the deferred checks.** Group visibility-dependent checks into a dedicated verification phase. Prepare their prerequisites and test cases in advance, execute them together when the required visibility is available, record the actual results, fix failures, and rerun affected checks.
+4. **Default to private.** Keep the repository Private during normal development. Change it to Public only when a specific, documented check cannot be performed otherwise, for the shortest practical period, then restore Private immediately after the check and verify the resulting visibility. Never change visibility merely for convenience or leave it Public by default.
+5. **Respect the current state.** Before any visibility change, inspect the live repository setting and the exact requirement. Do not assume the repository is private or public based on an earlier chat or stale status note. Do not change visibility automatically when no specific need exists.
+6. **Work in substantial independent batches.** When one task is blocked by an environment dependency, move to the highest-value independent backlog item instead of waiting. Keep batches coherent, tested, documented, and committed without overwriting concurrent work.
+7. **Preserve quality gates.** This strategy is not permission to skip tests, weaken CI, reduce scope, or lower engineering quality. Run every available local and CI check at the appropriate point. Keep a visible deferred-check list and close it before declaring the affected work fully complete.
+8. **Record and report accurately.** Update the backlog/status when checks are deferred or completed. Distinguish local verification, CI verification, and visibility-specific verification. Report the exact blocker and next action only when progress is genuinely blocked.
+
+**Operational sequence:** inspect current repository state and backlog → implement the largest safe independent batch → run all available local checks → commit and verify CI → continue with the next independent batch → execute the consolidated visibility-dependent verification phase when necessary → restore and verify Private visibility.
+
+The owner should not need to repeat this direction. Re-read and apply this section at the start of every work session.
