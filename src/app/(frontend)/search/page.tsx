@@ -40,6 +40,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         page: currentPage,
         sort: '-publishedAt',
         locale: 'ar',
+        fallbackLocale: false,
         depth: 0,
       })
     : null
