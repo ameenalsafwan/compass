@@ -59,8 +59,9 @@ The rebuild target is the live localized search value for published articles onl
 ## Current implementation checkpoint
 
 - `pnpm search:index:verify` is a read-only drift detector.
-- `pnpm search:index:rebuild` defaults to dry-run. To write, both `--apply` and `COMPASS_SEARCH_INDEX_REBUILD_ALLOW_WRITE=true` are required; production additionally requires `COMPASS_SEARCH_INDEX_REBUILD_ALLOW_PRODUCTION=true`.
+- `pnpm search:index:rebuild` defaults to dry-run. The command refuses to initialize Payload unless `NODE_ENV=production`, preventing the project's non-production schema-push configuration from running during maintenance. To write, both `--apply`, `COMPASS_SEARCH_INDEX_REBUILD_ALLOW_WRITE=true`, and `COMPASS_SEARCH_INDEX_REBUILD_ALLOW_PRODUCTION=true` are required.
 - The rebuild processes published live locale rows in batches of 100, locks the article and locale rows during writes, changes only `articles_locales.search_text`, and runs a post-write verification. It does not write version tables or invoke collection hooks.
+- `src/lib/search-index-rebuild-guards.ts` refuses non-production initialization before `getPayload` is called, because the current Payload config can push schema changes outside production. Six unit tests cover the production-only guard, unsupported arguments, and both independent write gates.
 - The verifier explicitly selects live documents (`draft: false`) and published articles only, matching the public search index boundary.
 - It checks Arabic and English independently with locale fallback disabled.
 - No backfill, database write, migration, or production data change has been performed. The new rebuild command has not been run.
