@@ -82,7 +82,7 @@ const runRebuildCLI = async (
       if (code !== expectedExitCode) {
         reject(
           new Error(
-            `Search-index rebuild CLI failed (code=${code}, signal=${signal}).\\nstdout:\\n${stdout}\\nstderr:\\n${stderr}`,
+            `Search-index rebuild CLI failed (code=${code}, signal=${signal}).\nstdout:\n${stdout}\nstderr:\n${stderr}`,
           ),
         )
         return
@@ -214,7 +214,7 @@ const main = async (): Promise<void> => {
     const dryRunLine = dryRun.stdout
       .split('\n')
       .find((line) => line.startsWith('{') && line.includes('"mode":"dry-run"'))
-    assert.ok(dryRunLine, `Expected dry-run result JSON in CLI output.\\n${dryRun.stdout}\\n${dryRun.stderr}`)
+    assert.ok(dryRunLine, `Expected dry-run result JSON in CLI output.\n${dryRun.stdout}\n${dryRun.stderr}`)
     const dryRunResult = JSON.parse(dryRunLine) as {
       mode: string
       wouldUpdateCount: number
@@ -225,11 +225,11 @@ const main = async (): Promise<void> => {
     assert.equal(dryRunResult.results.en.mismatchCount, fixtureCount)
     assert.equal(dryRunResult.wouldUpdateCount, fixtureCount * locales.length)
 
-    const unchangedAfterDryRun = await payload.db.drizzle.execute(sql\`
+    const unchangedAfterDryRun = await payload.db.drizzle.execute(sql`
       SELECT count(*)::integer AS count
       FROM public.articles_locales
       WHERE slug LIKE ${marker} || '%' AND search_text = 'legacy stale search value'
-    \`)
+    `)
     assert.equal((unchangedAfterDryRun.rows[0] as { count: number }).count, fixtureCount * locales.length)
 
     let concurrentCLI: Promise<{ stdout: string; stderr: string }> | undefined
@@ -320,7 +320,7 @@ const main = async (): Promise<void> => {
     const resultLine = cli.stdout
       .split('\n')
       .find((line) => line.startsWith('{') && line.includes('"mode":"apply"'))
-    assert.ok(resultLine, `Expected apply result JSON in CLI output.\\n${cli.stdout}\\n${cli.stderr}`)
+    assert.ok(resultLine, `Expected apply result JSON in CLI output.\n${cli.stdout}\n${cli.stderr}`)
     const result = JSON.parse(resultLine) as {
       success: boolean
       results: Record<'ar' | 'en', { scannedCount: number; mismatchCount: number; updatedCount: number }>
