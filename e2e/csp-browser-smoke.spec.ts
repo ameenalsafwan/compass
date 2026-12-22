@@ -121,6 +121,7 @@ test('admin login, editor navigation, media upload, and public article rendering
   let articleId: string | number | undefined
   let draftArticleId: string | number | undefined
   let englishArticleId: string | number | undefined
+  let englishDraftArticleId: string | number | undefined
   let mediaFilename: string | undefined
 
   try {
@@ -377,6 +378,28 @@ test('admin login, editor navigation, media upload, and public article rendering
     await expect(page.getByRole('link', { name: englishTitle })).toBeVisible()
     await assertNoCSPViolations(page)
 
+    const englishDraftSlug = `csp-browser-smoke-en-draft-${suffix}`
+    const englishDraftTitle = `Private English Draft Search Sentinel ${suffix.slice(0, 8)}`
+    const englishDraftCreated = await browserAPI(page, 'POST', '/api/articles?locale=en', {
+      title: englishDraftTitle,
+      slug: englishDraftSlug,
+      summary: 'This English draft must never appear in public search results.',
+      content: englishContent,
+      _status: 'draft',
+    })
+    expect(englishDraftCreated.status, JSON.stringify(englishDraftCreated.body)).toBe(201)
+    englishDraftArticleId = (englishDraftCreated.body as { doc?: { id?: string | number } }).doc?.id
+    expect(englishDraftArticleId).toBeDefined()
+
+    const englishDraftSearchResponse = await page.goto(
+      `/en/search?q=${encodeURIComponent('Private English Draft Search Sentinel')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(englishDraftSearchResponse)
+    await expect(page.getByRole('heading', { name: 'No matching results found.' })).toBeVisible()
+    await expect(page.getByRole('link', { name: englishDraftTitle })).toHaveCount(0)
+    await assertNoCSPViolations(page)
+
     const articleResponse = await page.goto(`/articles/${slug}`, {
       waitUntil: 'domcontentloaded',
     })
@@ -420,6 +443,9 @@ test('admin login, editor navigation, media upload, and public article rendering
       }),
     )
   } finally {
+    if (englishDraftArticleId !== undefined) {
+      await browserAPI(page, 'DELETE', `/api/articles/${englishDraftArticleId}?locale=en`).catch(() => undefined)
+    }
     if (englishArticleId !== undefined) {
       await browserAPI(page, 'DELETE', `/api/articles/${englishArticleId}?locale=en`).catch(() => undefined)
     }
