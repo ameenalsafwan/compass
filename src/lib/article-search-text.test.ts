@@ -36,6 +36,10 @@ test('normalizes Arabic diacritics, tatweel, alef variants, and Persian keyboard
   )
 })
 
+test('removes Quranic annotation marks from the normalized search representation', () => {
+  assert.equal(normalizeArticleSearchText('عَلَم\\u06E1'), 'علم')
+})
+
 test('keeps Arabic source text unchanged outside the derived search representation', () => {
   const source = 'إِسْتِخْدَامُ البُوصْلَة'
   const result = buildArticleSearchText({ title: source })
