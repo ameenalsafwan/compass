@@ -3,6 +3,7 @@ import { getPayload } from 'payload'
 
 import config from '../src/payload.config'
 import { buildArticleSearchText } from '../src/lib/article-search-text'
+import { assertSearchIndexRebuildEnvironment } from '../src/lib/search-index-rebuild-guards'
 
 const locales = ['ar', 'en'] as const
 const batchSize = 100
@@ -25,23 +26,12 @@ type BatchResult = {
   updatedCount: number
 }
 
-const apply = process.argv.includes('--apply')
-
-if (process.argv.some((argument) => argument !== '--apply' && argument !== process.argv[0] && argument !== process.argv[1])) {
-  throw new Error('Unsupported argument. Use no arguments for dry-run or --apply to write.')
-}
-
-if (apply && process.env.COMPASS_SEARCH_INDEX_REBUILD_ALLOW_WRITE !== 'true') {
-  throw new Error('Refusing to write without COMPASS_SEARCH_INDEX_REBUILD_ALLOW_WRITE=true.')
-}
-
-if (
-  apply &&
-  process.env.NODE_ENV === 'production' &&
-  process.env.COMPASS_SEARCH_INDEX_REBUILD_ALLOW_PRODUCTION !== 'true'
-) {
-  throw new Error('Refusing production writes without COMPASS_SEARCH_INDEX_REBUILD_ALLOW_PRODUCTION=true.')
-}
+const { apply } = assertSearchIndexRebuildEnvironment({
+  args: process.argv.slice(2),
+  nodeEnv: process.env.NODE_ENV,
+  allowWrite: process.env.COMPASS_SEARCH_INDEX_REBUILD_ALLOW_WRITE,
+  allowProduction: process.env.COMPASS_SEARCH_INDEX_REBUILD_ALLOW_PRODUCTION,
+})
 
 const scanLocale = async (
   payload: Awaited<ReturnType<typeof getPayload>>,
