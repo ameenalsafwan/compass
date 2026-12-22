@@ -98,6 +98,51 @@ const runRebuildCLI = async (
     })
   })
 
+const runVerifierCLI = async (): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const child = spawn(
+      'pnpm',
+      ['exec', 'tsx', 'scripts/verify-search-index.ts'],
+      {
+        env: {
+          ...process.env,
+          NODE_ENV: 'production',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    )
+
+    let stdout = ''
+    let stderr = ''
+    const timeout = setTimeout(() => {
+      child.kill('SIGKILL')
+      reject(new Error('Search-index verifier timed out after 120 seconds.'))
+    }, 120_000)
+
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      stdout += chunk
+    })
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      stderr += chunk
+    })
+    child.once('error', (error) => {
+      clearTimeout(timeout)
+      reject(error)
+    })
+    child.once('exit', (code, signal) => {
+      clearTimeout(timeout)
+      if (code !== 0) {
+        reject(
+          new Error(
+            `Search-index verifier failed (code=${code}, signal=${signal}).\\nstdout:\\n${stdout}\\nstderr:\\n${stderr}`,
+          ),
+        )
+        return
+      }
+      resolve(stdout)
+    })
+  })
+
 const main = async (): Promise<void> => {
   const { default: config } = await import('../src/payload.config')
   const payload = await getPayload({ config })
@@ -356,6 +401,12 @@ const main = async (): Promise<void> => {
     assert.equal(result.postWriteVerification.ar.mismatchCount, 0)
     assert.equal(result.postWriteVerification.en.mismatchCount, 0)
 
+    const verifierOutput = await runVerifierCLI()
+    assert.ok(
+      verifierOutput.includes('Localized article search text is consistent for Arabic and English.'),
+      `Expected verifier success output.\\n${verifierOutput}`,
+    )
+
     const afterRows = await payload.db.drizzle.execute(sql`
       SELECT
         a.id,
@@ -429,6 +480,7 @@ const main = async (): Promise<void> => {
         localizedRowsUpdated: fixtureCount * locales.length,
         draftOnlyRowsPreserved: locales.length,
         versionSnapshotsPreserved: true,
+        readOnlyVerifierPassed: true,
         concurrentEditorialUpdatePreserved: true,
         articleTimestampsAndReviewMetadataPreserved: true,
         auditEventsUnchanged: true,
