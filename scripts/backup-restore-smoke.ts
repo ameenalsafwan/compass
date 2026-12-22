@@ -194,7 +194,7 @@ async function main(): Promise<void> {
       '--set',
       'ON_ERROR_STOP=1',
       '--command',
-      "CREATE FUNCTION public.restore_sentinel_event_handler() RETURNS event_trigger LANGUAGE plpgsql AS $event$ BEGIN RETURN NULL; END $event$; CREATE EVENT TRIGGER restore_sentinel_event_trigger ON ddl_command_start EXECUTE FUNCTION public.restore_sentinel_event_handler(); ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO PUBLIC; CREATE PUBLICATION restore_sentinel_publication; CREATE FOREIGN DATA WRAPPER restore_sentinel_fdw; CREATE SERVER restore_sentinel_server FOREIGN DATA WRAPPER restore_sentinel_fdw; SELECT lo_create(424242)",
+      "CREATE FUNCTION public.restore_sentinel_event_handler() RETURNS event_trigger LANGUAGE plpgsql AS $event$ BEGIN RETURN; END $event$; CREATE EVENT TRIGGER restore_sentinel_event_trigger ON ddl_command_start EXECUTE FUNCTION public.restore_sentinel_event_handler(); ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO PUBLIC; CREATE PUBLICATION restore_sentinel_publication; CREATE FOREIGN DATA WRAPPER restore_sentinel_fdw; CREATE SERVER restore_sentinel_server FOREIGN DATA WRAPPER restore_sentinel_fdw; SELECT lo_create(424242)",
     ], target.env)
     const nonEmptyCatalogRestoreRoot = path.join(temporaryDirectory, 'non-empty-catalog-objects-restore')
     await assert.rejects(restoreBackup({ backupEncryptionKey: encryptionKey, backupFile, confirmIsolatedTarget: true, restoreDatabaseUrl: targetUrl.toString(), restoreRoot: nonEmptyCatalogRestoreRoot }), /Restore target database must be empty/)
