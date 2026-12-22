@@ -1,0 +1,21 @@
+name: Hosted runner allocation probe
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  runner-probe:
+    name: Minimal hosted runner probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm hosted runner allocation
+        run: |
+          echo "Hosted runner allocation succeeded."
+          echo "Runner: $RUNNER_NAME"
+          echo "OS: $RUNNER_OS"
