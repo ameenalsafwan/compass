@@ -25,6 +25,7 @@ test('keeps the existing memory-buffering behavior explicit until deployment sto
 test('accepts the exact per-file limit and rejects oversized or unverifiable file sizes', () => {
   assert.doesNotThrow(() => assertUploadFileSize(uploadPolicy.limits.fileSize))
   assert.doesNotThrow(() => assertUploadFileSize(1024, 1024))
+  assert.doesNotThrow(() => assertUploadFileSize('1024', 1024))
   assert.doesNotThrow(() => assertUploadFileSize(undefined, 1024))
   assert.doesNotThrow(() => assertUploadFileSize(null, 1024))
   assert.throws(() => assertUploadFileSize(undefined), /verifiable declared size or buffer length/)
@@ -34,7 +35,7 @@ test('accepts the exact per-file limit and rejects oversized or unverifiable fil
   for (const invalidBufferLength of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '1024']) {
     assert.throws(() => assertUploadFileSize(1024, invalidBufferLength), /buffer length must be a non-negative safe integer/)
   }
-  for (const invalid of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '1024']) {
+  for (const invalid of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 'not-a-size']) {
     assert.throws(() => assertUploadFileSize(invalid), /non-negative safe integer/)
   }
 })
