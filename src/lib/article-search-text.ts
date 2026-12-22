@@ -30,3 +30,6 @@ export const buildArticleSearchText = (article: Record<string, unknown>): string
 
   return normalizeArticleSearchText([title, summary, body].filter(Boolean).join(' '))
 }
+
+export const buildArticleSearchQueryVariants = (value: string): string[] =>
+  [...new Set([value.trim(), normalizeArticleSearchText(value)].filter(Boolean))]
