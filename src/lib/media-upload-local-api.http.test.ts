@@ -121,3 +121,51 @@ test('Local API upload rollback leaves durable cleanup jobs for written files', 
     await payload.destroy()
   }
 })
+
+test('Local API rejects an oversized file before writing files or queuing cleanup jobs', async () => {
+  const payload = await getPayload({ config })
+  const mediaCollection = payload.collections.media.config
+  const upload = mediaCollection.upload
+  if (!upload || typeof upload !== 'object' || upload.disableLocalStorage || upload.adapter) {
+    await payload.destroy()
+    return
+  }
+
+  const filename = `local-api-oversized-${randomUUID()}.png`
+  const fileSize = 20 * 1024 * 1024 + 1
+  const filePath = path.resolve(upload.staticDir || mediaCollection.slug, filename)
+
+  try {
+    await assert.rejects(
+      payload.create({
+        collection: 'media',
+        data: {
+          rightsHolder: 'COMPASS Local API limit test',
+          licenseName: 'Synthetic test license',
+          licenseEvidence: 'Synthetic fixture for the Local API size guard.',
+          rightsVerified: false,
+        },
+        file: {
+          data: Buffer.alloc(fileSize),
+          mimetype: 'image/png',
+          name: filename,
+          size: fileSize,
+        } as never,
+      }),
+      /20 MiB limit/,
+    )
+
+    const remainingMedia = await payload.find({
+      collection: 'media',
+      where: { filename: { equals: filename } },
+      depth: 0,
+      limit: 1,
+      overrideAccess: true,
+    })
+    assert.equal(remainingMedia.docs.length, 0)
+    await assert.rejects(fs.stat(filePath), { code: 'ENOENT' })
+  } finally {
+    await fs.rm(filePath, { force: true }).catch(() => undefined)
+    await payload.destroy()
+  }
+})

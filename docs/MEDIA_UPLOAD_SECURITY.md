@@ -20,7 +20,7 @@
 | سلوك تجاوز الحد | إيقاف الطلب ورفضه |
 | تخزين الملفات المؤقتة | معطل؛ تبقى البيانات في الذاكرة |
 
-هذه القيم تضبط محلل multipart لطلبات HTTP. ولا تمثل حصة عامة لكل مسارات التطبيق أو استدعاءات Payload Local API.
+هذه القيم تضبط محلل multipart لطلبات HTTP. ولا تمثل حصة عامة لكل مسارات التطبيق أو استدعاءات Payload Local API. وتتحقق مجموعة Media أيضاً من حجم الملف الفعلي في `beforeChange`، لذلك لا يستطيع رفع Local API تجاوز سقف 20 MiB للملف الواحد. يجري الفحص قبل جدولة مهام التعويض أو كتابة الملفات.
 
 ## 2. أدلة اختبار حدود HTTP
 
@@ -118,3 +118,12 @@
 - [create.ts — ترتيب رفع الملفات وكتابة السجل ومعالجة rollback](https://github.com/payloadcms/payload/blob/v3.97.0/packages/payload/src/collections/operations/create.ts)
 - [plugin-cloud-storage afterChange.ts — رفع كائنات المحول وتحديث metadata](https://github.com/payloadcms/payload/blob/v3.97.0/packages/plugin-cloud-storage/src/hooks/afterChange.ts)
 - [plugin-cloud-storage beforeChange.ts — توليد روابط التخزين](https://github.com/payloadcms/payload/blob/v3.97.0/packages/plugin-cloud-storage/src/hooks/beforeChange.ts)
+
+
+## 8. حارس حجم الملف في Local API
+
+تتحقق `Media.beforeChange` من `req.file.size` مقابل سقف 20 MiB نفسه المستخدم في محلل multipart. يرفض الحارس بيانات الحجم المفقودة أو غير الصحيحة أو السالبة أو غير المنتهية أو الكسرية أو التي تتجاوز الحد، قبل استدعاء `captureMediaUploadForCompensation` وقبل جدولة أي مهمة تنظيف.
+
+يختبر تكامل PostgreSQL تمرير Buffer يتجاوز الحد ببايت واحد إلى `payload.create`، ويتحقق من الرفض وعدم إنشاء سجل Media وعدم كتابة الملف. وتغطي اختبارات الوحدة الحد الدقيق وقيم الحجم غير الصالحة.
+
+**قيد مهم:** لا يمنع هذا الحارس المستدعي من تخصيص Buffer ضخم قبل استدعاء Payload، ولا يفرض حداً عالمياً لتزامن الرفع أو إجمالي الذاكرة. أي خدمة مستقبلية تكتب الوسائط عبر Local API يجب أن تفرض ميزانية للذاكرة والتحكم في التزامن قبل قراءة الملفات أو تخصيص buffers. لا يجوز استنتاج رقم تزامن آمن دون قياسات بيئة النشر.

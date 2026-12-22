@@ -14,3 +14,13 @@ export const uploadPolicy = {
   uploadTimeout: 60_000,
   useTempFiles: false,
 } satisfies NonNullable<Config['upload']>
+
+export const assertUploadFileSize = (fileSize: unknown): void => {
+  if (typeof fileSize !== 'number' || !Number.isSafeInteger(fileSize) || fileSize < 0) {
+    throw new Error('Uploaded media file size must be a non-negative safe integer.')
+  }
+
+  if (fileSize > uploadPolicy.limits.fileSize) {
+    throw new Error('Uploaded media file exceeds the 20 MiB limit.')
+  }
+}
