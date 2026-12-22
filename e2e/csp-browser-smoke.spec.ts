@@ -187,8 +187,12 @@ test('admin login, editor navigation, media upload, and public article rendering
     await page.getByRole('button', { name: /save/i }).first().click()
 
     const uploaded = await uploadResponsePromise
-    expect([200, 201]).toContain(uploaded.status())
-    const uploadPayload = (await uploaded.json()) as {
+    const uploadedBody = await uploaded.text()
+    expect(
+      [200, 201],
+      `Media upload failed with HTTP ${uploaded.status()}: ${uploadedBody}`,
+    ).toContain(uploaded.status())
+    const uploadPayload = JSON.parse(uploadedBody) as {
       doc?: { id?: string | number; filename?: string }
       id?: string | number
       filename?: string
