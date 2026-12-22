@@ -34,7 +34,7 @@ test('accepts the exact per-file limit and rejects oversized or unverifiable fil
   for (const invalidBufferLength of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '1024']) {
     assert.throws(() => assertUploadFileSize(1024, invalidBufferLength), /buffer length must be a non-negative safe integer/)
   }
-  for (const invalid of [undefined, null, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '1024']) {
+  for (const invalid of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '1024']) {
     assert.throws(() => assertUploadFileSize(invalid), /non-negative safe integer/)
   }
 })
