@@ -99,6 +99,7 @@ const main = async (): Promise<void> => {
     fixtureArticleIDs = created.rows.map((row) => Number((row as { id: number }).id))
 
     assert.equal(fixtureArticleIDs.length, fixtureCount)
+    fixtureArticleIDs.sort((left, right) => left - right)
 
     await payload.db.drizzle.execute(sql`
       INSERT INTO public.articles_locales (
