@@ -8,7 +8,7 @@ The read-only verifier and guarded rebuild command are implemented but have not 
 
 ## Confirmed application behavior
 
-- The public Arabic and English search routes query the `articles` collection, require `_status = published`, and select their own locale. English explicitly disables locale fallback.
+- The public Arabic and English search routes query the `articles` collection, require `_status = published`, select their own locale, and explicitly disable locale fallback.
 - `searchText` is a localized field. `Articles.beforeChange` derives it from the effective article title, summary, and Lexical body using `buildArticleSearchText`.
 - The collection enables versions and drafts, including autosave and scheduled publishing.
 - The PostgreSQL schema stores live article data in `articles` and localized fields in `articles_locales`. Version history is separate in `_articles_v` and `_articles_v_locales`; the versioned localized search field is `version_search_text`.
