@@ -11,10 +11,22 @@ const lexicalText = (value: unknown): string => {
   return [ownText, rootText, childrenText].filter(Boolean).join(' ')
 }
 
+export const normalizeArticleSearchText = (value: string): string =>
+  value
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ی/g, 'ي')
+    .replace(/ک/g, 'ك')
+    .replace(/\s+/g, ' ')
+    .trim()
+
 export const buildArticleSearchText = (article: Record<string, unknown>): string => {
   const title = typeof article.title === 'string' ? article.title : ''
   const summary = typeof article.summary === 'string' ? article.summary : ''
   const body = lexicalText(article.content)
 
-  return [title, summary, body].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().toLowerCase()
+  return normalizeArticleSearchText([title, summary, body].filter(Boolean).join(' '))
 }
