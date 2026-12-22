@@ -202,6 +202,15 @@ const main = async (): Promise<void> => {
     `)
     const beforeAudit = await payload.db.drizzle.execute(sql`SELECT count(*)::integer AS count FROM public.audit_events`)
 
+    const reviewer = await payload.db.drizzle.execute(sql`
+      SELECT id
+      FROM public.staff_users
+      ORDER BY id ASC
+      LIMIT 1
+    `)
+    assert.ok(reviewer.rows[0], 'The migration-upgrade CI fixture must provide a reviewer account.')
+    const reviewerID = Number((reviewer.rows[0] as { id: number }).id)
+
     const currentArticleDoc = await payload.findByID({
       collection: 'articles',
       id: fixtureArticleIDs[0],
@@ -297,7 +306,7 @@ const main = async (): Promise<void> => {
             review_status = 'approved',
             review_notes = 'concurrent approved publication',
             reviewed_at = now(),
-            reviewed_by_id = NULL,
+            reviewed_by_id = ${reviewerID},
             reviewed_content_hash = ${concurrentReviewHash}
           WHERE _parent_id = ${fixtureArticleIDs[0]} AND _locale = 'ar'
         `)
