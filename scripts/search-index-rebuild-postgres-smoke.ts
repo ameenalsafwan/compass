@@ -283,6 +283,11 @@ const main = async (): Promise<void> => {
         })
 
         await tx.execute(sql`
+          UPDATE public.articles
+          SET _status = 'draft'
+          WHERE id = ${fixtureArticleIDs[0]}
+        `)
+        await tx.execute(sql`
           UPDATE public.articles_locales
           SET
             title = ${concurrentTitle},
@@ -298,7 +303,7 @@ const main = async (): Promise<void> => {
         `)
         await tx.execute(sql`
           UPDATE public.articles
-          SET updated_at = now()
+          SET _status = 'published', updated_at = now()
           WHERE id = ${fixtureArticleIDs[0]}
         `)
 
