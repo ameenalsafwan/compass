@@ -31,7 +31,7 @@
 | `docs/DECISION_VERIFICATION_MATRIX.md` | التحقق الشامل من القرارات 1–106 | أُنشئت؛ صف مستقل لكل رقم مع بيان الاعتماد والتحقق وما يمنع الحسم |
 | `docs/EXECUTION_POLICY.md` | سياسة التنفيذ والتحقق | موجود؛ أضيفت آلية تجميع دفعات Private والتحقق في نافذة واحدة |
 | `docs/IMPLEMENTATION_BACKLOG.md` | سجل المهام ومعايير الإغلاق | موجود؛ مواءمة حالات النسخ والمراقبة والبحث والأمن |
-| `docs/EXECUTION_STATUS.md` | سجل التنفيذ الحالي | هذا الملف؛ يتضمن أقسام الحالة حتى 81 |
+| `docs/EXECUTION_STATUS.md` | سجل التنفيذ الحالي | هذا الملف؛ يتضمن أقسام الحالة حتى 82 |
 | `docs/ARCHITECTURE_BLUEPRINT.md` | المخطط المعماري المنطقي | موجود؛ لا يحسم مزوداً غير معتمد |
 | `docs/TECHNICAL_DECISIONS.md` | القرارات التقنية | موجود |
 | `docs/POSTGRES_MIGRATIONS.md` | سياسة ترحيلات PostgreSQL | موجود |
