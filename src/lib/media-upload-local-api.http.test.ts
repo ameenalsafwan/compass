@@ -150,7 +150,7 @@ test('Local API rejects an oversized file before writing files or queuing cleanu
           data: Buffer.alloc(fileSize),
           mimetype: 'image/png',
           name: filename,
-          size: fileSize,
+          size: 1,
         } as never,
       }),
       /20 MiB limit/,

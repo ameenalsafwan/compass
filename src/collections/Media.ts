@@ -103,8 +103,13 @@ export const Media: CollectionConfig = {
   hooks: {
     beforeChange: [
       async ({ collection, data, originalDoc, req }) => {
-        const uploadFile = req.file as unknown as { size?: unknown } | undefined
-        if (uploadFile) assertUploadFileSize(uploadFile.size)
+        const uploadFile = req.file as unknown as { size?: unknown; data?: unknown } | undefined
+        if (uploadFile) {
+          const actualByteLength = Buffer.isBuffer(uploadFile.data)
+            ? uploadFile.data.byteLength
+            : undefined
+          assertUploadFileSize(uploadFile.size, actualByteLength)
+        }
         await captureMediaUploadForCompensation({ collection, data, req })
         const next = data as Record<string, unknown> | undefined
         const previous = originalDoc as {
