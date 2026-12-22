@@ -303,3 +303,6 @@
 
 
 - 2026-12-22 | أضيف اختبار PostgreSQL تكاملي فعلي لعملية إعادة بناء فهرس البحث، يستخدم 105 مقالات منشورة بلغتين لعبور حد 100، ومقال draft-only ونسخة draft أحدث، ويتحقق من عدم تغير version snapshots أو review metadata أو timestamps أو audit events. يرفض أي DB host غير محلي أو اسم DB غير `compass`. أدرج في Application CI؛ لم يُشغّل بعد.
+
+
+- 2026-12-22 | راجعت اختبار PostgreSQL الجديد مقابل driver الفعلي `node-postgres` في Payload 3.97.0، وفصلت عبارتي إدراج اللغات في `execute` مستقلين لتجنب إرسال عدة أوامر SQL مع معاملات في استعلام واحد. لم يُشغّل الاختبار بعد.

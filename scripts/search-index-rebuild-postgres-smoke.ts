@@ -117,8 +117,10 @@ const main = async (): Promise<void> => {
         now(),
         'smoke-reviewed-hash'
       FROM public.articles AS a
-      WHERE a.id = ANY(${fixtureArticleIDs}::integer[]);
+      WHERE a.id = ANY(${fixtureArticleIDs}::integer[])
+    `)
 
+    await payload.db.drizzle.execute(sql`
       INSERT INTO public.articles_locales (
         _locale, _parent_id, title, slug, summary, content, search_text,
         review_status, review_notes, reviewed_at, reviewed_content_hash
@@ -136,7 +138,7 @@ const main = async (): Promise<void> => {
         now(),
         'smoke-reviewed-hash'
       FROM public.articles AS a
-      WHERE a.id = ANY(${fixtureArticleIDs}::integer[]);
+      WHERE a.id = ANY(${fixtureArticleIDs}::integer[])
     `)
 
     const draftOnly = await payload.db.drizzle.execute(sql`
@@ -199,7 +201,7 @@ const main = async (): Promise<void> => {
 
     const cli = await runRebuildCLI()
     const resultLine = cli.stdout
-      .split('\\n')
+      .split('\n')
       .find((line) => line.startsWith('{') && line.includes('"mode":"apply"'))
     assert.ok(resultLine, `Expected apply result JSON in CLI output.\\n${cli.stdout}\\n${cli.stderr}`)
     const result = JSON.parse(resultLine) as {
