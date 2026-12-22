@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getPayload } from 'payload'
 import config from '@payload-config'
+import { buildArticleSearchQueryVariants } from '@/lib/article-search-text'
 import { normalizeSearchQuery, parsePositivePage } from '@/lib/url-params'
 
 type SearchArticle = {
@@ -22,22 +23,24 @@ export const metadata: Metadata = { robots: { index: false, follow: true } }
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams
   const query = normalizeSearchQuery(params.q)
+  const searchVariants = buildArticleSearchQueryVariants(query)
   const currentPage = parsePositivePage(params.page)
 
   const payload = await getPayload({ config })
-  const result = query
+  const result = searchVariants.length > 0
     ? await payload.find({
         collection: 'articles',
         where: {
           and: [
             { _status: { equals: 'published' } },
-            { searchText: { like: query } },
+            { or: searchVariants.map((variant) => ({ searchText: { like: variant } })) },
           ],
         },
         limit: 30,
         page: currentPage,
         sort: '-publishedAt',
         locale: 'ar',
+        fallbackLocale: false,
         depth: 0,
       })
     : null

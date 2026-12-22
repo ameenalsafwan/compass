@@ -3,6 +3,7 @@ import { hasPublishedArticleUsingMedia } from '../lib/published-media-usage'
 import { toSafeHttpUrl } from '../lib/external-url'
 import { allowRoles, manageMediaRights, roleOf, verifiedMediaOrStaff } from '../access/roles'
 import { recordAuditEvent } from '../lib/audit-event'
+import { assertUploadFileSize } from '../lib/upload-policy'
 import {
   captureMediaUploadForCompensation,
   finalizeMediaUploadCompensation,
@@ -102,6 +103,13 @@ export const Media: CollectionConfig = {
   hooks: {
     beforeChange: [
       async ({ collection, data, originalDoc, req }) => {
+        const uploadFile = req.file as unknown as { size?: unknown; data?: unknown } | undefined
+        if (uploadFile) {
+          const actualByteLength = ArrayBuffer.isView(uploadFile.data)
+            ? uploadFile.data.byteLength
+            : undefined
+          assertUploadFileSize(uploadFile.size, actualByteLength)
+        }
         await captureMediaUploadForCompensation({ collection, data, req })
         const next = data as Record<string, unknown> | undefined
         const previous = originalDoc as {

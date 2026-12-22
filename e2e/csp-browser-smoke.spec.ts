@@ -119,6 +119,9 @@ test('admin login, editor navigation, media upload, and public article rendering
 
   let mediaId: string | number | undefined
   let articleId: string | number | undefined
+  let draftArticleId: string | number | undefined
+  let englishArticleId: string | number | undefined
+  let englishDraftArticleId: string | number | undefined
   let mediaFilename: string | undefined
 
   try {
@@ -184,8 +187,12 @@ test('admin login, editor navigation, media upload, and public article rendering
     await page.getByRole('button', { name: /save/i }).first().click()
 
     const uploaded = await uploadResponsePromise
-    expect([200, 201]).toContain(uploaded.status())
-    const uploadPayload = (await uploaded.json()) as {
+    const uploadedBody = await uploaded.text()
+    expect(
+      [200, 201],
+      `Media upload failed with HTTP ${uploaded.status()}: ${uploadedBody}`,
+    ).toContain(uploaded.status())
+    const uploadPayload = JSON.parse(uploadedBody) as {
       doc?: { id?: string | number; filename?: string }
       id?: string | number
       filename?: string
@@ -238,7 +245,7 @@ test('admin login, editor navigation, media upload, and public article rendering
     const created = await browserAPI(page, 'POST', '/api/articles?locale=ar', {
       title,
       slug,
-      summary: 'Automated browser CSP smoke article.',
+      summary: 'إِسْتِخْدَامُ البُوصْلَة في المكتبة مع اختبار المتصفح الآلي.',
       content,
       coverImage: mediaId!,
       publishedAt: new Date().toISOString(),
@@ -277,6 +284,151 @@ test('admin login, editor navigation, media upload, and public article rendering
       { _status: 'published' },
     )
     expect(published.status, JSON.stringify(published.body)).toBe(200)
+
+    const searchResponse = await page.goto(`/search?q=${encodeURIComponent('Browser CSP smoke')}`, {
+      waitUntil: 'domcontentloaded',
+    })
+    assertCurrentCSP(searchResponse)
+    await expect(page.getByRole('heading', { level: 1, name: 'البحث في مكتبة البوصلة' })).toBeVisible()
+    await expect(page.getByRole('link', { name: title })).toBeVisible()
+    await assertNoCSPViolations(page)
+
+    const normalizedArabicSearchResponse = await page.goto(
+      `/search?q=${encodeURIComponent('استخدام البوصلة')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(normalizedArabicSearchResponse)
+    await expect(page.getByRole('link', { name: title })).toBeVisible()
+    await assertNoCSPViolations(page)
+
+    const draftSlug = `csp-browser-smoke-draft-${suffix}`
+    const draftTitle = `Private Draft Search Sentinel ${suffix.slice(0, 8)}`
+    const draftCreated = await browserAPI(page, 'POST', '/api/articles?locale=ar', {
+      title: draftTitle,
+      slug: draftSlug,
+      summary: 'This draft must never appear in public search results.',
+      content,
+      _status: 'draft',
+    })
+    expect(draftCreated.status, JSON.stringify(draftCreated.body)).toBe(201)
+    draftArticleId = (draftCreated.body as { doc?: { id?: string | number } }).doc?.id
+    expect(draftArticleId).toBeDefined()
+
+    const draftSearchResponse = await page.goto(
+      `/search?q=${encodeURIComponent('Private Draft Search Sentinel')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(draftSearchResponse)
+    await expect(page.getByRole('heading', { name: 'لم نعثر على نتائج مطابقة.' })).toBeVisible()
+    await expect(page.getByRole('link', { name: draftTitle })).toHaveCount(0)
+    await assertNoCSPViolations(page)
+
+    const englishSlug = `csp-browser-smoke-en-${suffix}`
+    const englishTitle = `COMPASS English Search Smoke ${suffix.slice(0, 8)}`
+    const englishContent = {
+      root: {
+        type: 'root',
+        version: 1,
+        direction: 'ltr',
+        format: '',
+        indent: 0,
+        children: [
+          {
+            type: 'paragraph',
+            version: 1,
+            direction: 'ltr',
+            format: '',
+            indent: 0,
+            children: [
+              {
+                type: 'text',
+                version: 1,
+                text: 'English browser search smoke article content.',
+                format: 0,
+                detail: 0,
+                mode: 'normal',
+                style: '',
+              },
+            ],
+          },
+        ],
+      },
+    }
+    const englishCreated = await browserAPI(page, 'POST', '/api/articles?locale=en', {
+      title: englishTitle,
+      slug: englishSlug,
+      summary: 'A published English article used to verify locale-specific search.',
+      content: englishContent,
+      publishedAt: new Date().toISOString(),
+      _status: 'draft',
+    })
+    expect(englishCreated.status, JSON.stringify(englishCreated.body)).toBe(201)
+    englishArticleId = (englishCreated.body as { doc?: { id?: string | number } }).doc?.id
+    expect(englishArticleId).toBeDefined()
+
+    const englishApproved = await browserAPI(
+      page,
+      'PATCH',
+      `/api/articles/${englishArticleId}?locale=en`,
+      { reviewStatus: 'approved', reviewNotes: 'Reviewed for the English browser search smoke test.' },
+    )
+    expect(englishApproved.status, JSON.stringify(englishApproved.body)).toBe(200)
+    const englishPublished = await browserAPI(
+      page,
+      'PATCH',
+      `/api/articles/${englishArticleId}?locale=en`,
+      { _status: 'published' },
+    )
+    expect(englishPublished.status, JSON.stringify(englishPublished.body)).toBe(200)
+
+    const englishSearchResponse = await page.goto(
+      `/en/search?q=${encodeURIComponent('COMPASS English Search Smoke')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(englishSearchResponse)
+    await expect(page.getByRole('heading', { level: 1, name: 'Search the COMPASS library' })).toBeVisible()
+    await expect(page.getByRole('link', { name: englishTitle })).toBeVisible()
+    await assertNoCSPViolations(page)
+
+    const arabicOnlySearchInEnglish = await page.goto(
+      `/en/search?q=${encodeURIComponent('استخدام البوصلة في المكتبة')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(arabicOnlySearchInEnglish)
+    await expect(page.getByRole('heading', { name: 'No matching results found.' })).toBeVisible()
+    await expect(page.getByRole('link', { name: title })).toHaveCount(0)
+    await assertNoCSPViolations(page)
+
+    const englishOnlySearchInArabic = await page.goto(
+      `/search?q=${encodeURIComponent('locale-specific search')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(englishOnlySearchInArabic)
+    await expect(page.getByRole('heading', { name: 'لم نعثر على نتائج مطابقة.' })).toBeVisible()
+    await expect(page.getByRole('link', { name: englishTitle })).toHaveCount(0)
+    await assertNoCSPViolations(page)
+
+    const englishDraftSlug = `csp-browser-smoke-en-draft-${suffix}`
+    const englishDraftTitle = `Private English Draft Search Sentinel ${suffix.slice(0, 8)}`
+    const englishDraftCreated = await browserAPI(page, 'POST', '/api/articles?locale=en', {
+      title: englishDraftTitle,
+      slug: englishDraftSlug,
+      summary: 'This English draft must never appear in public search results.',
+      content: englishContent,
+      _status: 'draft',
+    })
+    expect(englishDraftCreated.status, JSON.stringify(englishDraftCreated.body)).toBe(201)
+    englishDraftArticleId = (englishDraftCreated.body as { doc?: { id?: string | number } }).doc?.id
+    expect(englishDraftArticleId).toBeDefined()
+
+    const englishDraftSearchResponse = await page.goto(
+      `/en/search?q=${encodeURIComponent('Private English Draft Search Sentinel')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(englishDraftSearchResponse)
+    await expect(page.getByRole('heading', { name: 'No matching results found.' })).toBeVisible()
+    await expect(page.getByRole('link', { name: englishDraftTitle })).toHaveCount(0)
+    await assertNoCSPViolations(page)
 
     const articleResponse = await page.goto(`/articles/${slug}`, {
       waitUntil: 'domcontentloaded',
@@ -321,6 +473,15 @@ test('admin login, editor navigation, media upload, and public article rendering
       }),
     )
   } finally {
+    if (englishDraftArticleId !== undefined) {
+      await browserAPI(page, 'DELETE', `/api/articles/${englishDraftArticleId}?locale=en`).catch(() => undefined)
+    }
+    if (englishArticleId !== undefined) {
+      await browserAPI(page, 'DELETE', `/api/articles/${englishArticleId}?locale=en`).catch(() => undefined)
+    }
+    if (draftArticleId !== undefined) {
+      await browserAPI(page, 'DELETE', `/api/articles/${draftArticleId}?locale=ar`).catch(() => undefined)
+    }
     if (articleId !== undefined) {
       await browserAPI(page, 'DELETE', `/api/articles/${articleId}?locale=ar`).catch(() => undefined)
     }

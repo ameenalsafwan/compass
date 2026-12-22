@@ -57,6 +57,10 @@ jobs:
           BOOTSTRAP_ADMIN_EMAIL: migration-upgrade-admin@compass.com
         run: BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 32)" pnpm db:migration-upgrade:verify
 
+      - name: Verify isolated PostgreSQL search-index rebuild lifecycle
+        env:
+          NODE_ENV: production
+        run: pnpm exec tsx scripts/search-index-rebuild-postgres-smoke.ts
       - name: Verify durable storage-cleanup worker execution
         env:
           NODE_ENV: production
