@@ -178,7 +178,7 @@ const main = async (): Promise<void> => {
         now(),
         'smoke-reviewed-hash'
       FROM public.articles AS a
-      WHERE a.id = ANY(ARRAY[${sql.join(fixtureArticleIDs.map((id) => sql`${id}`), sql`, `)}]::integer[])
+      WHERE a.id = IN (${sql.join(fixtureArticleIDs.map((id) => sql`${id}`), sql`, `)})
     `)
 
     await payload.db.drizzle.execute(sql`
@@ -199,7 +199,7 @@ const main = async (): Promise<void> => {
         now(),
         'smoke-reviewed-hash'
       FROM public.articles AS a
-      WHERE a.id = ANY(ARRAY[${sql.join(fixtureArticleIDs.map((id) => sql`${id}`), sql`, `)}]::integer[])
+      WHERE a.id = IN (${sql.join(fixtureArticleIDs.map((id) => sql`${id}`), sql`, `)})
     `)
 
     const draftOnly = await payload.db.drizzle.execute(sql`
@@ -491,7 +491,7 @@ const main = async (): Promise<void> => {
       if (fixtureArticleIDs.length > 0) {
         await payload.db.drizzle.execute(sql`
           DELETE FROM public.articles
-          WHERE id = ANY(ARRAY[${sql.join(fixtureArticleIDs.map((id) => sql`${id}`), sql`, `)}]::integer[])
+          WHERE id = IN (${sql.join(fixtureArticleIDs.map((id) => sql`${id}`), sql`, `)})
         `)
       }
     } finally {
