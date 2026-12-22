@@ -244,7 +244,7 @@ const main = async (): Promise<void> => {
     const unchangedAfterDryRun = await payload.db.drizzle.execute(sql`
       SELECT count(*)::integer AS count
       FROM public.articles_locales
-      WHERE slug LIKE ${marker} || '%' AND search_text = 'legacy stale search value'
+      WHERE left(slug, length(${marker})) = ${marker} AND search_text = 'legacy stale search value'
     `)
     assert.equal((unchangedAfterDryRun.rows[0] as { count: number }).count, fixtureCount * locales.length)
 
@@ -367,7 +367,7 @@ const main = async (): Promise<void> => {
         al.search_text
       FROM public.articles AS a
       INNER JOIN public.articles_locales AS al ON al._parent_id = a.id
-      WHERE al.slug LIKE ${marker} || '%'
+      WHERE left(al.slug, length(${marker})) = ${marker}
       ORDER BY a.id, al._locale
     `)
     const rows = afterRows.rows as unknown as FixtureRow[]
