@@ -134,7 +134,7 @@ const runVerifierCLI = async (): Promise<string> =>
       if (code !== 0) {
         reject(
           new Error(
-            `Search-index verifier failed (code=${code}, signal=${signal}).\\nstdout:\\n${stdout}\\nstderr:\\n${stderr}`,
+            `Search-index verifier failed (code=${code}, signal=${signal}).\nstdout:\n${stdout}\nstderr:\n${stderr}`,
           ),
         )
         return
@@ -404,7 +404,7 @@ const main = async (): Promise<void> => {
     const verifierOutput = await runVerifierCLI()
     assert.ok(
       verifierOutput.includes('Localized article search text is consistent for Arabic and English.'),
-      `Expected verifier success output.\\n${verifierOutput}`,
+      `Expected verifier success output.\n${verifierOutput}`,
     )
 
     const afterRows = await payload.db.drizzle.execute(sql`
