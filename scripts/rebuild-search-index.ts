@@ -1,7 +1,6 @@
 import { sql } from '@payloadcms/db-postgres'
 import { getPayload } from 'payload'
 
-import config from '../src/payload.config'
 import { buildArticleSearchText } from '../src/lib/article-search-text'
 import { assertSearchIndexRebuildEnvironment } from '../src/lib/search-index-rebuild-guards'
 
@@ -120,6 +119,7 @@ const scanLocale = async (
 }
 
 const main = async (): Promise<void> => {
+  const { default: config } = await import('../src/payload.config')
   const payload = await getPayload({ config })
 
   try {

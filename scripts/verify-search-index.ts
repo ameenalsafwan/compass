@@ -1,6 +1,5 @@
 import { getPayload } from 'payload'
 
-import config from '../src/payload.config'
 import { assertSearchIndexVerificationEnvironment } from '../src/lib/search-index-rebuild-guards'
 import { buildArticleSearchText } from '../src/lib/article-search-text'
 
@@ -13,6 +12,7 @@ const locales = ['ar', 'en'] as const
 const mismatches: Array<{ id: string | number; locale: (typeof locales)[number] }> = []
 
 const main = async (): Promise<void> => {
+  const { default: config } = await import('../src/payload.config')
   const payload = await getPayload({ config })
 
   try {
