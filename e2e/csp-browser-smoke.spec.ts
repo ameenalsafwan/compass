@@ -120,6 +120,7 @@ test('admin login, editor navigation, media upload, and public article rendering
   let mediaId: string | number | undefined
   let articleId: string | number | undefined
   let draftArticleId: string | number | undefined
+  let englishArticleId: string | number | undefined
   let mediaFilename: string | undefined
 
   try {
@@ -309,6 +310,73 @@ test('admin login, editor navigation, media upload, and public article rendering
     await expect(page.getByRole('link', { name: draftTitle })).toHaveCount(0)
     await assertNoCSPViolations(page)
 
+    const englishSlug = `csp-browser-smoke-en-${suffix}`
+    const englishTitle = `COMPASS English Search Smoke ${suffix.slice(0, 8)}`
+    const englishContent = {
+      root: {
+        type: 'root',
+        version: 1,
+        direction: 'ltr',
+        format: '',
+        indent: 0,
+        children: [
+          {
+            type: 'paragraph',
+            version: 1,
+            direction: 'ltr',
+            format: '',
+            indent: 0,
+            children: [
+              {
+                type: 'text',
+                version: 1,
+                text: 'English browser search smoke article content.',
+                format: 0,
+                detail: 0,
+                mode: 'normal',
+                style: '',
+              },
+            ],
+          },
+        ],
+      },
+    }
+    const englishCreated = await browserAPI(page, 'POST', '/api/articles?locale=en', {
+      title: englishTitle,
+      slug: englishSlug,
+      summary: 'A published English article used to verify locale-specific search.',
+      content: englishContent,
+      publishedAt: new Date().toISOString(),
+      _status: 'draft',
+    })
+    expect(englishCreated.status, JSON.stringify(englishCreated.body)).toBe(201)
+    englishArticleId = (englishCreated.body as { doc?: { id?: string | number } }).doc?.id
+    expect(englishArticleId).toBeDefined()
+
+    const englishApproved = await browserAPI(
+      page,
+      'PATCH',
+      `/api/articles/${englishArticleId}?locale=en`,
+      { reviewStatus: 'approved', reviewNotes: 'Reviewed for the English browser search smoke test.' },
+    )
+    expect(englishApproved.status, JSON.stringify(englishApproved.body)).toBe(200)
+    const englishPublished = await browserAPI(
+      page,
+      'PATCH',
+      `/api/articles/${englishArticleId}?locale=en`,
+      { _status: 'published' },
+    )
+    expect(englishPublished.status, JSON.stringify(englishPublished.body)).toBe(200)
+
+    const englishSearchResponse = await page.goto(
+      `/en/search?q=${encodeURIComponent('COMPASS English Search Smoke')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(englishSearchResponse)
+    await expect(page.getByRole('heading', { level: 1, name: 'Search the COMPASS library' })).toBeVisible()
+    await expect(page.getByRole('link', { name: englishTitle })).toBeVisible()
+    await assertNoCSPViolations(page)
+
     const articleResponse = await page.goto(`/articles/${slug}`, {
       waitUntil: 'domcontentloaded',
     })
@@ -352,6 +420,9 @@ test('admin login, editor navigation, media upload, and public article rendering
       }),
     )
   } finally {
+    if (englishArticleId !== undefined) {
+      await browserAPI(page, 'DELETE', `/api/articles/${englishArticleId}?locale=en`).catch(() => undefined)
+    }
     if (draftArticleId !== undefined) {
       await browserAPI(page, 'DELETE', `/api/articles/${draftArticleId}?locale=ar`).catch(() => undefined)
     }
