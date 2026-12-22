@@ -67,6 +67,24 @@ The rebuild target is the live localized search value for published articles onl
 - No backfill, database write, migration, or production data change has been performed. The new rebuild command has not been run.
 - CI, typecheck, build, and database integration tests remain pending the consolidated validation window.
 
+## Operator invocation
+
+Run the read-only scan only in the production runtime context:
+
+```sh
+NODE_ENV=production pnpm search:index:rebuild
+```
+
+A dry-run that finds mismatches reports the counts and exits non-zero so automation cannot mistake index drift for a clean verification.
+
+The write path is intentionally harder to invoke and must be used only after the isolated PostgreSQL lifecycle/concurrency suite passes and the maintenance window is approved:
+
+```sh
+NODE_ENV=production COMPASS_SEARCH_INDEX_REBUILD_ALLOW_WRITE=true COMPASS_SEARCH_INDEX_REBUILD_ALLOW_PRODUCTION=true pnpm search:index:rebuild --apply
+```
+
+Never copy production credentials into a local or shared test environment. The write flags are not authorization to run against production until the operational exit criteria above have been met.
+
 ## Exit criteria
 
 The rebuild command is not ready for production use until dry-run and apply paths are tested against an isolated PostgreSQL database, the lifecycle and concurrency cases above pass, and a post-run verification proves that all published localized live rows match the canonical derived text.
