@@ -241,7 +241,7 @@ test('admin login, editor navigation, media upload, and public article rendering
     const created = await browserAPI(page, 'POST', '/api/articles?locale=ar', {
       title,
       slug,
-      summary: 'Automated browser CSP smoke article.',
+      summary: 'إِسْتِخْدَامُ البُوصْلَة في المكتبة مع اختبار المتصفح الآلي.',
       content,
       coverImage: mediaId!,
       publishedAt: new Date().toISOString(),
@@ -286,6 +286,14 @@ test('admin login, editor navigation, media upload, and public article rendering
     })
     assertCurrentCSP(searchResponse)
     await expect(page.getByRole('heading', { level: 1, name: 'البحث في مكتبة البوصلة' })).toBeVisible()
+    await expect(page.getByRole('link', { name: title })).toBeVisible()
+    await assertNoCSPViolations(page)
+
+    const normalizedArabicSearchResponse = await page.goto(
+      `/search?q=${encodeURIComponent('استخدام البوصلة')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(normalizedArabicSearchResponse)
     await expect(page.getByRole('link', { name: title })).toBeVisible()
     await assertNoCSPViolations(page)
 
