@@ -300,3 +300,6 @@
 
 
 - 2026-12-22 | مراجعة PR #110 كشفت أن حارس فراغ قاعدة الاستعادة يستبعد shell types (`pg_type.typtype = 'p'`, `typisdefined = false`) رغم أن PostgreSQL 18 يسمح بإنشائها عبر `CREATE TYPE schema.name`. أضيف تعليق مراجعة inline وطلب اختبار fixture؛ لا يُعتبر PR جاهزاً للدمج قبل المعالجة والتحقق.
+
+
+- 2026-12-22 | أضيف اختبار PostgreSQL تكاملي فعلي لعملية إعادة بناء فهرس البحث، يستخدم 105 مقالات منشورة بلغتين لعبور حد 100، ومقال draft-only ونسخة draft أحدث، ويتحقق من عدم تغير version snapshots أو review metadata أو timestamps أو audit events. يرفض أي DB host غير محلي أو اسم DB غير `compass`. أدرج في Application CI؛ لم يُشغّل بعد.

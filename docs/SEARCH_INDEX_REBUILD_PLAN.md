@@ -95,3 +95,8 @@ Never copy production credentials into a local or shared test environment. The w
 ## Exit criteria
 
 The rebuild command is not ready for production use until dry-run and apply paths are tested against an isolated PostgreSQL database, the lifecycle and concurrency cases above pass, and a post-run verification proves that all published localized live rows match the canonical derived text.
+
+
+## Automated isolated PostgreSQL smoke test
+
+`pnpm exec tsx scripts/search-index-rebuild-postgres-smoke.ts` is part of Application CI after the migration-upgrade step. It refuses any non-loopback database host and any database name other than `compass`, creates 105 published articles in both locales to cross the 100-row batch boundary, adds a draft-only article and a newer draft version, then invokes the actual rebuild CLI with the two explicit write gates against the disposable CI database. It verifies canonical localized values, keyset pagination, draft exclusion, unchanged article timestamps/review metadata, unchanged version snapshots, and unchanged audit-event count. The test cleans up its uniquely marked fixture articles in a `finally` block. It has been added but not yet executed; its first CI result must be reviewed before considering the rebuild tool validated.
