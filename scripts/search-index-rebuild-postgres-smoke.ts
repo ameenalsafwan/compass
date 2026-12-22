@@ -184,12 +184,6 @@ const main = async (): Promise<void> => {
       )
     `)
 
-    const beforeArticle = await payload.db.drizzle.execute(sql`
-      SELECT to_jsonb(a) AS article, to_jsonb(al) AS localized
-      FROM public.articles AS a
-      INNER JOIN public.articles_locales AS al ON al._parent_id = a.id
-      WHERE a.id = ${fixtureArticleIDs[0]} AND al._locale = 'ar'
-    `)
     const beforeVersion = await payload.db.drizzle.execute(sql`
       SELECT to_jsonb(v) AS version, to_jsonb(vl) AS localized
       FROM public._articles_v AS v
@@ -199,7 +193,77 @@ const main = async (): Promise<void> => {
     `)
     const beforeAudit = await payload.db.drizzle.execute(sql`SELECT count(*)::integer AS count FROM public.audit_events`)
 
-    const cli = await runRebuildCLI()
+    let concurrentCLI: Promise<{ stdout: string; stderr: string }> | undefined
+    let beforeArticle: { article: Record<string, unknown>; localized: Record<string, unknown> } | undefined
+
+    try {
+      await payload.db.drizzle.transaction(async (tx) => {
+        await tx.execute(sql`
+          SELECT a.id, al.id
+          FROM public.articles AS a
+          INNER JOIN public.articles_locales AS al ON al._parent_id = a.id
+          WHERE a.id = ${fixtureArticleIDs[0]} AND al._locale = 'ar'
+          FOR UPDATE OF a, al
+        `)
+
+        concurrentCLI = runRebuildCLI()
+
+        let waiting = false
+        for (let attempt = 0; attempt < 300; attempt += 1) {
+          const activity = await payload.db.drizzle.execute(sql`
+            SELECT count(*)::integer AS count
+            FROM pg_stat_activity
+            WHERE datname = current_database()
+              AND state = 'active'
+              AND wait_event_type = 'Lock'
+              AND query ILIKE '%FOR UPDATE OF a, al%'
+          `)
+          if (Number((activity.rows[0] as { count: number }).count) > 0) {
+            waiting = true
+            break
+          }
+          await new Promise((resolve) => setTimeout(resolve, 50))
+        }
+
+        if (!waiting) {
+          throw new Error('The rebuild CLI did not reach the expected row-lock wait during the concurrency fixture.')
+        }
+
+        await tx.execute(sql`
+          UPDATE public.articles_locales
+          SET
+            title = 'Concurrent editorial update ' || ${fixtureArticleIDs[0]}::text,
+            summary = ${marker} || '_concurrent_summary',
+            content = jsonb_build_object('root', jsonb_build_object('children', jsonb_build_array(jsonb_build_object('text', 'Concurrent body ' || ${fixtureArticleIDs[0]}::text)))),
+            search_text = 'legacy stale search value',
+            review_status = 'pending',
+            review_notes = 'concurrent editorial update',
+            reviewed_at = NULL,
+            reviewed_by_id = NULL,
+            reviewed_content_hash = NULL
+          WHERE _parent_id = ${fixtureArticleIDs[0]} AND _locale = 'ar'
+        `)
+        await tx.execute(sql`
+          UPDATE public.articles
+          SET updated_at = now()
+          WHERE id = ${fixtureArticleIDs[0]}
+        `)
+
+        const snapshot = await tx.execute(sql`
+          SELECT to_jsonb(a) AS article, to_jsonb(al) AS localized
+          FROM public.articles AS a
+          INNER JOIN public.articles_locales AS al ON al._parent_id = a.id
+          WHERE a.id = ${fixtureArticleIDs[0]} AND al._locale = 'ar'
+        `)
+        beforeArticle = snapshot.rows[0] as { article: Record<string, unknown>; localized: Record<string, unknown> }
+      })
+    } catch (error) {
+      await concurrentCLI?.catch(() => undefined)
+      throw error
+    }
+
+    assert.ok(concurrentCLI)
+    const cli = await concurrentCLI
     const resultLine = cli.stdout
       .split('\n')
       .find((line) => line.startsWith('{') && line.includes('"mode":"apply"'))
@@ -258,7 +322,8 @@ const main = async (): Promise<void> => {
       INNER JOIN public.articles_locales AS al ON al._parent_id = a.id
       WHERE a.id = ${fixtureArticleIDs[0]} AND al._locale = 'ar'
     `)
-    const beforeArticleRecord = beforeArticle.rows[0] as { article: Record<string, unknown>; localized: Record<string, unknown> }
+    assert.ok(beforeArticle)
+    const beforeArticleRecord = beforeArticle
     const afterArticleRecord = afterArticle.rows[0] as { article: Record<string, unknown>; localized: Record<string, unknown> }
     assert.deepEqual(afterArticleRecord.article, beforeArticleRecord.article)
     const beforeLocalized = { ...beforeArticleRecord.localized }
@@ -289,18 +354,22 @@ const main = async (): Promise<void> => {
         localizedRowsUpdated: fixtureCount * locales.length,
         draftOnlyRowsPreserved: locales.length,
         versionSnapshotsPreserved: true,
+        concurrentEditorialUpdatePreserved: true,
         articleTimestampsAndReviewMetadataPreserved: true,
         auditEventsUnchanged: true,
       }),
     )
   } finally {
-    if (fixtureArticleIDs.length > 0) {
-      await payload.db.drizzle.execute(sql`
-        DELETE FROM public.articles
-        WHERE id = ANY(${fixtureArticleIDs}::integer[])
-      `)
+    try {
+      if (fixtureArticleIDs.length > 0) {
+        await payload.db.drizzle.execute(sql`
+          DELETE FROM public.articles
+          WHERE id = ANY(${fixtureArticleIDs}::integer[])
+        `)
+      }
+    } finally {
+      await payload.destroy()
     }
-    await payload.destroy()
   }
 }
 
