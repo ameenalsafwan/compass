@@ -179,7 +179,7 @@ async function main(): Promise<void> {
       '--set',
       'ON_ERROR_STOP=1',
       '--command',
-      "SELECT (NOT typisdefined)::text || ':' || typtype FROM pg_type WHERE typname = 'restore_sentinel_shell' AND typnamespace = 'public'::regnamespace",
+      "SELECT (NOT typisdefined)::text || ':' || typtype::text FROM pg_type WHERE typname = 'restore_sentinel_shell' AND typnamespace = 'public'::regnamespace",
     ], target.env)
     assert.equal(preservedShellType.stdout.trim(), 'true:p')
     await runCommand('psql', [
