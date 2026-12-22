@@ -17,18 +17,10 @@ export const uploadPolicy = {
 
 export const assertUploadFileSize = (fileSize: unknown, actualByteLength?: unknown): void => {
   const hasDeclaredSize = fileSize !== undefined && fileSize !== null
-  const normalizedFileSize =
-    typeof fileSize === 'number'
-      ? fileSize
-      : typeof fileSize === 'string' && /^\d+$/.test(fileSize)
-        ? Number(fileSize)
-        : undefined
 
   if (
     hasDeclaredSize &&
-    (normalizedFileSize === undefined ||
-      !Number.isSafeInteger(normalizedFileSize) ||
-      normalizedFileSize < 0)
+    (typeof fileSize !== 'number' || !Number.isSafeInteger(fileSize) || fileSize < 0)
   ) {
     throw new Error('Uploaded media file size must be a non-negative safe integer.')
   }
@@ -45,16 +37,16 @@ export const assertUploadFileSize = (fileSize: unknown, actualByteLength?: unkno
   }
 
   if (
-    (typeof normalizedFileSize === 'number' && normalizedFileSize > uploadPolicy.limits.fileSize) ||
+    (typeof fileSize === 'number' && fileSize > uploadPolicy.limits.fileSize) ||
     (typeof actualByteLength === 'number' && actualByteLength > uploadPolicy.limits.fileSize)
   ) {
     throw new Error('Uploaded media file exceeds the 20 MiB limit.')
   }
 
   if (
-    typeof normalizedFileSize === 'number' &&
+    typeof fileSize === 'number' &&
     typeof actualByteLength === 'number' &&
-    actualByteLength !== normalizedFileSize
+    actualByteLength !== fileSize
   ) {
     throw new Error('Uploaded media file size does not match its buffer length.')
   }
