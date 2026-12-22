@@ -305,7 +305,7 @@ async function assertDatabaseIsEmpty(connection: PgConnection): Promise<void> {
         EXISTS (SELECT 1 FROM pg_class AS relation JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema') AND namespace.nspname NOT LIKE 'pg_toast%')
         OR EXISTS (SELECT 1 FROM pg_namespace WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'public') AND nspname NOT LIKE 'pg_toast%')
         OR EXISTS (SELECT 1 FROM pg_proc AS p JOIN pg_namespace AS namespace ON namespace.oid = p.pronamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
-        OR EXISTS (SELECT 1 FROM pg_type AS t JOIN pg_namespace AS namespace ON namespace.oid = t.typnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema') AND t.typtype IN ('b', 'c', 'd', 'e', 'r', 'm'))
+        OR EXISTS (SELECT 1 FROM pg_type AS t JOIN pg_namespace AS namespace ON namespace.oid = t.typnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema') AND (t.typtype IN ('b', 'c', 'd', 'e', 'r', 'm') OR NOT t.typisdefined))
         OR EXISTS (SELECT 1 FROM pg_extension AS e JOIN pg_namespace AS namespace ON namespace.oid = e.extnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
         OR EXISTS (SELECT 1 FROM pg_operator AS o JOIN pg_namespace AS namespace ON namespace.oid = o.oprnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
         OR EXISTS (SELECT 1 FROM pg_opclass AS oc JOIN pg_namespace AS namespace ON namespace.oid = oc.opcnamespace WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema'))
