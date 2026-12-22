@@ -1,0 +1,69 @@
+# Search Index Rebuild and Repair Plan
+
+## Purpose
+
+Define a deterministic, repeatable way to rebuild the localized keyword-search field without changing editorial content, review decisions, publication dates, document timestamps, or version history.
+
+This plan is deliberately read-only until the database adapter's supported runtime query/transaction API and the exact Payload 3.97.0 lifecycle behavior have been verified. No production backfill is authorized by this document.
+
+## Confirmed application behavior
+
+- The public Arabic and English search routes query the `articles` collection, require `_status = published`, and select their own locale. English explicitly disables locale fallback.
+- `searchText` is a localized field. `Articles.beforeChange` derives it from the effective article title, summary, and Lexical body using `buildArticleSearchText`.
+- The collection enables versions and drafts, including autosave and scheduled publishing.
+- The PostgreSQL schema stores live article data in `articles` and localized fields in `articles_locales`. Version history is separate in `_articles_v` and `_articles_v_locales`; the versioned localized search field is `version_search_text`.
+- Therefore, updating a document through the ordinary Local API is not a neutral field repair: it enters collection lifecycle behavior and, depending on the draft option, can write live data and/or create another version. A rebuild must not casually use `payload.update` as a field-only shortcut.
+
+## Scope of the public search index
+
+The rebuild target is the live localized search value for published articles only:
+
+- Include one row for each existing published article locale (`ar` and `en`) that has its own localized source content.
+- Derive the value from that same locale with fallback disabled.
+- Exclude draft-only documents from the public index.
+- For an already-published article with a newer unpublished draft, rebuild only the published live row. Do not rewrite the draft/version snapshot or erase the editor's in-progress work.
+- Do not rewrite historical rows in `_articles_v_locales`. They are editorial/version history, not the public search index. When a draft is later published, verify that the normal publish operation recalculates the live `searchText` from the content being published.
+
+## Required implementation design
+
+1. **Inventory and dry run**
+   - Read the published live article records separately for `ar` and `en`, with `fallbackLocale: false` and explicit live-document selection (`draft: false`).
+   - Recompute the canonical text using the exact production `buildArticleSearchText` function.
+   - Report counts by locale, missing locale rows, mismatches, and a bounded sample of document IDs only. Never print article content.
+   - Keep this phase read-only and repeatable.
+
+2. **Supported database write path**
+   - Inspect the exact installed `@payloadcms/db-postgres@3.97.0` adapter exports and runtime database object before choosing a write API.
+   - Prefer a narrowly scoped, parameterized SQL update of only `articles_locales.search_text`, joined to `articles` and restricted to `_status = 'published'` plus the exact locale and parent ID.
+   - Do not update `articles.updated_at`, `articles.created_at`, review columns, publication status, relation rows, audit events, or any `_articles_v*` table.
+   - Use a transaction and concurrency-safe row selection/update strategy so a concurrent editorial save cannot be overwritten by a stale precomputed value. If this cannot be guaranteed, require a controlled maintenance window rather than silently racing editors.
+   - Do not rely on undocumented `payload.db` internals or a transitive `pg` dependency. Add a direct dependency only if the project explicitly chooses and validates that approach.
+
+3. **Safety controls**
+   - Require an explicit apply flag; default to dry-run.
+   - Refuse to run against production unless a separately approved operational procedure is in place.
+   - Capture pre-run counts and a bounded list of target IDs; do not export source content.
+   - Process in bounded batches, use parameterized values, and make reruns idempotent.
+   - Record changed-row counts per locale and fail if rows unexpectedly disappear or the affected set differs from the dry-run plan.
+   - Provide a post-run read-only verification using the same canonical function.
+
+4. **Lifecycle tests before enabling repair**
+   - Published article with Arabic and English locales.
+   - Published article with a newer unpublished draft: the rebuild changes only live locale search text and leaves draft version rows byte-for-byte unchanged.
+   - Draft-only article: excluded from public index and from the published rebuild.
+   - Publishing a previously saved draft: live localized search text is recalculated from the newly published content.
+   - Unpublishing and deleting: public search stops returning the article.
+   - Concurrent editorial update during rebuild: stale derived text must not overwrite the newer content.
+   - Review status, reviewed hash, reviewer identity/time, `publishedAt`, `updatedAt`, and audit-event counts remain unchanged by the repair itself.
+
+## Current implementation checkpoint
+
+- `pnpm search:index:verify` is a read-only drift detector.
+- The verifier explicitly selects live documents (`draft: false`) and published articles only, matching the public search index boundary.
+- It checks Arabic and English independently with locale fallback disabled.
+- No backfill, database write, migration, or production data change has been performed.
+- CI, typecheck, build, and database integration tests remain pending the consolidated validation window.
+
+## Exit criteria
+
+A rebuild implementation is not ready until the exact adapter API is verified, the dry-run and apply paths are tested against an isolated PostgreSQL database, the lifecycle and concurrency cases above pass, and a post-run verification proves that all published localized live rows match the canonical derived text.
