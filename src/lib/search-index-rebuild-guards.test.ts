@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { assertSearchIndexRebuildEnvironment } from './search-index-rebuild-guards'
+import {
+  assertSearchIndexRebuildEnvironment,
+  assertSearchIndexVerificationEnvironment,
+} from './search-index-rebuild-guards'
 
 const production = {
   args: [],
@@ -9,6 +12,28 @@ const production = {
   allowWrite: undefined,
   allowProduction: undefined,
 }
+
+test('allows a production read-only verifier without arguments', () => {
+  assert.doesNotThrow(() =>
+    assertSearchIndexVerificationEnvironment({ args: [], nodeEnv: 'production' }),
+  )
+})
+
+test('refuses to initialize the read-only verifier outside production', () => {
+  for (const nodeEnv of [undefined, 'development', 'test']) {
+    assert.throws(
+      () => assertSearchIndexVerificationEnvironment({ args: [], nodeEnv }),
+      /non-production configuration may push database schema changes/,
+    )
+  }
+})
+
+test('rejects arguments for the read-only verifier', () => {
+  assert.throws(
+    () => assertSearchIndexVerificationEnvironment({ args: ['--apply'], nodeEnv: 'production' }),
+    /does not accept command-line arguments/,
+  )
+})
 
 test('allows a production dry-run without write gates', () => {
   assert.deepEqual(assertSearchIndexRebuildEnvironment(production), { apply: false })

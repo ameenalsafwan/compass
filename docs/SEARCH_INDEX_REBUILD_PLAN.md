@@ -46,6 +46,7 @@ The rebuild target is the live localized search value for published articles onl
    - Process in bounded batches, use parameterized values, and make reruns idempotent.
    - Record changed-row counts per locale and fail if rows unexpectedly disappear or the affected set differs from the dry-run plan.
    - Provide a post-run read-only verification using the same canonical function.
+   - Both maintenance commands must require `NODE_ENV=production` before calling `getPayload`. The Payload configuration enables schema push outside production, so even a read-only verifier must not initialize Payload against a development/test database.
 
 4. **Lifecycle tests before enabling repair**
    - Published article with Arabic and English locales.
@@ -58,18 +59,24 @@ The rebuild target is the live localized search value for published articles onl
 
 ## Current implementation checkpoint
 
-- `pnpm search:index:verify` is a read-only drift detector.
+- `pnpm search:index:verify` is a read-only drift detector. It now refuses to initialize Payload unless `NODE_ENV=production`, and rejects all command-line arguments.
 - `pnpm search:index:rebuild` defaults to dry-run. The command refuses to initialize Payload unless `NODE_ENV=production`, preventing the project's non-production schema-push configuration from running during maintenance. To write, both `--apply`, `COMPASS_SEARCH_INDEX_REBUILD_ALLOW_WRITE=true`, and `COMPASS_SEARCH_INDEX_REBUILD_ALLOW_PRODUCTION=true` are required.
 - The rebuild processes published live locale rows in batches of 100, locks the article and locale rows during writes, changes only `articles_locales.search_text`, and runs a post-write verification. It does not write version tables or invoke collection hooks.
-- `src/lib/search-index-rebuild-guards.ts` refuses non-production initialization before `getPayload` is called, because the current Payload config can push schema changes outside production. Six unit tests cover the production-only guard, unsupported arguments, and both independent write gates.
+- `src/lib/search-index-rebuild-guards.ts` refuses non-production initialization before `getPayload` is called. Unit tests cover both maintenance commands, unsupported arguments, and the independent write gates.
 - The verifier explicitly selects live documents (`draft: false`) and published articles only, matching the public search index boundary.
 - It checks Arabic and English independently with locale fallback disabled.
-- No backfill, database write, migration, or production data change has been performed. The new rebuild command has not been run.
+- No backfill, database write, migration, or production data change has been performed. Neither maintenance command has been run.
 - CI, typecheck, build, and database integration tests remain pending the consolidated validation window.
 
 ## Operator invocation
 
-Run the read-only scan only in the production runtime context:
+Run the read-only verification only in the production runtime context:
+
+```sh
+NODE_ENV=production pnpm search:index:verify
+```
+
+The scan-only rebuild dry-run is also restricted to production runtime context:
 
 ```sh
 NODE_ENV=production pnpm search:index:rebuild

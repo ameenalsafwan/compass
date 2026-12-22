@@ -1,7 +1,13 @@
 import { getPayload } from 'payload'
 
 import config from '../src/payload.config'
+import { assertSearchIndexVerificationEnvironment } from '../src/lib/search-index-rebuild-guards'
 import { buildArticleSearchText } from '../src/lib/article-search-text'
+
+assertSearchIndexVerificationEnvironment({
+  args: process.argv.slice(2),
+  nodeEnv: process.env.NODE_ENV,
+})
 
 const locales = ['ar', 'en'] as const
 const mismatches: Array<{ id: string | number; locale: (typeof locales)[number] }> = []
