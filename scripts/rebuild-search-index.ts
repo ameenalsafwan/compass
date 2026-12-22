@@ -55,6 +55,7 @@ const scanLocale = async (
 
   while (true) {
     const batch = await payload.db.drizzle.transaction(async (tx): Promise<BatchResult> => {
+      const lockClause = write ? sql`FOR UPDATE OF a, al` : sql``
       const result = await tx.execute(sql`
         SELECT
           a.id AS article_id,
@@ -72,7 +73,7 @@ const scanLocale = async (
           AND a.id > ${lastArticleID}
         ORDER BY a.id ASC
         LIMIT ${batchSize}
-        FOR UPDATE OF a, al
+        ${lockClause}
       `)
 
       const rows = result.rows as unknown as SearchIndexRow[]
