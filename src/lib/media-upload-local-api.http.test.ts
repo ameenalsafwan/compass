@@ -122,12 +122,13 @@ test('Local API upload rollback leaves durable cleanup jobs for written files', 
   }
 })
 
-test('Local API rejects an oversized file before writing files or queuing cleanup jobs', async () => {
+test('Local API rejects an oversized file before writing files or queuing cleanup jobs', async (t) => {
   const payload = await getPayload({ config })
   const mediaCollection = payload.collections.media.config
   const upload = mediaCollection.upload
   if (!upload || typeof upload !== 'object' || upload.disableLocalStorage || upload.adapter) {
     await payload.destroy()
+    t.skip('The integration test requires local media storage.')
     return
   }
 
