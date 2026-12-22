@@ -157,7 +157,7 @@ async function main(): Promise<void> {
       '--set',
       'ON_ERROR_STOP=1',
       '--command',
-      "DROP TABLE restore_sentinel; CREATE FUNCTION public.restore_sentinel_function() RETURNS integer LANGUAGE SQL IMMUTABLE AS 'SELECT 7'; CREATE TYPE public.restore_sentinel_type AS ENUM ('must-survive'); CREATE TABLE public.restore_sentinel_stats_table (marker integer, marker_text text); CREATE STATISTICS public.restore_sentinel_stats (dependencies) ON marker, marker_text FROM public.restore_sentinel_stats_table; CREATE TEXT SEARCH DICTIONARY public.restore_sentinel_dictionary (TEMPLATE = pg_catalog.simple)",
+      "DROP TABLE restore_sentinel; CREATE FUNCTION public.restore_sentinel_function() RETURNS integer LANGUAGE SQL IMMUTABLE AS 'SELECT 7'; CREATE TYPE public.restore_sentinel_type AS ENUM ('must-survive'); CREATE TABLE public.restore_sentinel_stats_table (marker integer, marker_text text); CREATE STATISTICS public.restore_sentinel_stats (dependencies) ON marker, marker_text FROM public.restore_sentinel_stats_table; CREATE TEXT SEARCH DICTIONARY public.restore_sentinel_dictionary (TEMPLATE = pg_catalog.simple); CREATE FUNCTION public.restore_sentinel_date_to_uuid(date) RETURNS uuid LANGUAGE SQL IMMUTABLE AS 'SELECT ''00000000-0000-0000-0000-000000000001''::uuid'; CREATE CAST (date AS uuid) WITH FUNCTION public.restore_sentinel_date_to_uuid(date); CREATE PROCEDURAL LANGUAGE restore_sentinel_language HANDLER plpgsql_call_handler",
     ], target.env)
     await assert.rejects(
       restoreBackup({
@@ -177,16 +177,16 @@ async function main(): Promise<void> {
       '--set',
       'ON_ERROR_STOP=1',
       '--command',
-      "SELECT public.restore_sentinel_function()::text || ':' || enum_range(NULL::public.restore_sentinel_type)::text || ':' || EXISTS (SELECT 1 FROM pg_statistic_ext WHERE stxname = 'restore_sentinel_stats')::text || ':' || EXISTS (SELECT 1 FROM pg_ts_dict WHERE dictname = 'restore_sentinel_dictionary')::text",
+      "SELECT public.restore_sentinel_function()::text || ':' || enum_range(NULL::public.restore_sentinel_type)::text || ':' || EXISTS (SELECT 1 FROM pg_statistic_ext WHERE stxname = 'restore_sentinel_stats')::text || ':' || EXISTS (SELECT 1 FROM pg_ts_dict WHERE dictname = 'restore_sentinel_dictionary')::text || ':' || EXISTS (SELECT 1 FROM pg_cast WHERE oid > 16383 AND castsource = 'date'::regtype AND casttarget = 'uuid'::regtype)::text || ':' || EXISTS (SELECT 1 FROM pg_language WHERE lanname = 'restore_sentinel_language' AND lanispl AND oid > 16383)::text",
     ], target.env)
-    assert.equal(preservedObjects.stdout.trim(), '7:{must-survive}:true:true')
+    assert.equal(preservedObjects.stdout.trim(), '7:{must-survive}:true:true:true:true')
     await runCommand('psql', [
       ...target.args,
       '--no-psqlrc',
       '--set',
       'ON_ERROR_STOP=1',
       '--command',
-      'DROP FUNCTION public.restore_sentinel_function(); DROP TYPE public.restore_sentinel_type; DROP STATISTICS public.restore_sentinel_stats; DROP TABLE public.restore_sentinel_stats_table; DROP TEXT SEARCH DICTIONARY public.restore_sentinel_dictionary',
+      'DROP FUNCTION public.restore_sentinel_function(); DROP TYPE public.restore_sentinel_type; DROP STATISTICS public.restore_sentinel_stats; DROP TABLE public.restore_sentinel_stats_table; DROP TEXT SEARCH DICTIONARY public.restore_sentinel_dictionary; DROP LANGUAGE restore_sentinel_language; DROP CAST (date AS uuid); DROP FUNCTION public.restore_sentinel_date_to_uuid(date)',
     ], target.env)
     await runCommand('psql', [
       ...target.args,
