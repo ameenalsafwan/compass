@@ -45,7 +45,7 @@ test('searches both legacy and normalized forms during the index migration windo
 })
 
 test('removes Quranic annotation marks from the normalized search representation', () => {
-  assert.equal(normalizeArticleSearchText('عَلَم\\u06E1'), 'علم')
+  assert.equal(normalizeArticleSearchText('عَلَم\u06E1'), 'علم')
 })
 
 test('keeps Arabic source text unchanged outside the derived search representation', () => {
