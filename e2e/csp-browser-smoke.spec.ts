@@ -386,6 +386,24 @@ test('admin login, editor navigation, media upload, and public article rendering
     await expect(page.getByRole('link', { name: englishTitle })).toBeVisible()
     await assertNoCSPViolations(page)
 
+    const arabicOnlySearchInEnglish = await page.goto(
+      `/en/search?q=${encodeURIComponent('استخدام البوصلة في المكتبة')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(arabicOnlySearchInEnglish)
+    await expect(page.getByRole('heading', { name: 'No matching results found.' })).toBeVisible()
+    await expect(page.getByRole('link', { name: title })).toHaveCount(0)
+    await assertNoCSPViolations(page)
+
+    const englishOnlySearchInArabic = await page.goto(
+      `/search?q=${encodeURIComponent('locale-specific search')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(englishOnlySearchInArabic)
+    await expect(page.getByRole('heading', { name: 'لم نعثر على نتائج مطابقة.' })).toBeVisible()
+    await expect(page.getByRole('link', { name: englishTitle })).toHaveCount(0)
+    await assertNoCSPViolations(page)
+
     const englishDraftSlug = `csp-browser-smoke-en-draft-${suffix}`
     const englishDraftTitle = `Private English Draft Search Sentinel ${suffix.slice(0, 8)}`
     const englishDraftCreated = await browserAPI(page, 'POST', '/api/articles?locale=en', {
