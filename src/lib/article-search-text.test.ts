@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildArticleSearchText, normalizeArticleSearchText } from './article-search-text'
+import { buildArticleSearchQueryVariants, buildArticleSearchText, normalizeArticleSearchText } from './article-search-text'
 
 test('combines title, summary, and nested Lexical text', () => {
   const result = buildArticleSearchText({
@@ -34,6 +34,14 @@ test('normalizes Arabic diacritics, tatweel, alef variants, and Persian keyboard
     normalizeArticleSearchText('إِسْتِخْدَامُ الـبُوصْلَة آفاق ى ی ک'),
     'استخدام البوصلة افاق ي ي ك',
   )
+})
+
+test('searches both legacy and normalized forms during the index migration window', () => {
+  assert.deepEqual(buildArticleSearchQueryVariants('إِسْتِخْدَامُ البُوصْلَة'), [
+    'إِسْتِخْدَامُ البُوصْلَة',
+    'استخدام البوصلة',
+  ])
+  assert.deepEqual(buildArticleSearchQueryVariants('COMPASS'), ['COMPASS', 'compass'])
 })
 
 test('removes Quranic annotation marks from the normalized search representation', () => {
