@@ -53,7 +53,18 @@ const storagePlugins = s3Enabled
 
 export default buildConfig({
   hooks: {
-    afterError: [monitorStaffLoginFailure, cleanupFailedMediaUpload],
+    afterError: [
+      monitorStaffLoginFailure,
+      cleanupFailedMediaUpload,
+      ({ collection, error, req }) => {
+        if (collection?.slug !== 'media') return
+        req.payload.logger.error({
+          event: 'media.upload_failed',
+          errorName: error instanceof Error ? error.name : 'UnknownError',
+          errorMessage: error instanceof Error ? error.message : 'Unknown media upload error.',
+        })
+      },
+    ],
   },
   admin: {
     user: StaffUsers.slug,
