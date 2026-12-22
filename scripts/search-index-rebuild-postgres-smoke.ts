@@ -5,6 +5,7 @@ import { getPayload } from 'payload'
 
 import { sql } from '@payloadcms/db-postgres'
 import { buildArticleSearchText } from '../src/lib/article-search-text'
+import { getArticleReviewHash } from '../src/lib/article-review'
 
 const databaseURL = process.env.DATABASE_URL
 if (process.env.NODE_ENV !== 'production') {
@@ -229,18 +230,47 @@ const main = async (): Promise<void> => {
           throw new Error('The rebuild CLI did not reach the expected row-lock wait during the concurrency fixture.')
         }
 
+        const currentArticle = await tx.execute(sql`
+          SELECT published_at
+          FROM public.articles
+          WHERE id = ${fixtureArticleIDs[0]}
+        `)
+        const publishedAtValue = (currentArticle.rows[0] as { published_at: Date | string }).published_at
+        const publishedAt =
+          publishedAtValue instanceof Date ? publishedAtValue.toISOString() : new Date(publishedAtValue).toISOString()
+        const concurrentContent = {
+          root: {
+            children: [{ text: `Concurrent body ${fixtureArticleIDs[0]}` }],
+          },
+        }
+        const concurrentTitle = `Concurrent editorial update ${fixtureArticleIDs[0]}`
+        const concurrentSlug = `${marker}_ar_${fixtureArticleIDs[0]}`
+        const concurrentSummary = `${marker}_concurrent_summary`
+        const concurrentReviewHash = getArticleReviewHash({
+          title: concurrentTitle,
+          slug: concurrentSlug,
+          summary: concurrentSummary,
+          content: concurrentContent,
+          coverImage: null,
+          categories: [],
+          authors: [],
+          publishedAt,
+          sources: [],
+          seo: { title: null, description: null },
+        })
+
         await tx.execute(sql`
           UPDATE public.articles_locales
           SET
-            title = 'Concurrent editorial update ' || ${fixtureArticleIDs[0]}::text,
-            summary = ${marker} || '_concurrent_summary',
-            content = jsonb_build_object('root', jsonb_build_object('children', jsonb_build_array(jsonb_build_object('text', 'Concurrent body ' || ${fixtureArticleIDs[0]}::text)))),
+            title = ${concurrentTitle},
+            summary = ${concurrentSummary},
+            content = ${JSON.stringify(concurrentContent)}::jsonb,
             search_text = 'legacy stale search value',
-            review_status = 'pending',
-            review_notes = 'concurrent editorial update',
-            reviewed_at = NULL,
+            review_status = 'approved',
+            review_notes = 'concurrent approved publication',
+            reviewed_at = now(),
             reviewed_by_id = NULL,
-            reviewed_content_hash = NULL
+            reviewed_content_hash = ${concurrentReviewHash}
           WHERE _parent_id = ${fixtureArticleIDs[0]} AND _locale = 'ar'
         `)
         await tx.execute(sql`
