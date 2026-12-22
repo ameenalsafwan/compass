@@ -52,3 +52,14 @@ A successful CI run for one commit is a verification checkpoint, not an instruct
 - If CI fails, fix the root cause and rerun it; do not treat a failed or pending check as completion.
 - Stop only when a genuine external dependency, missing owner decision, permission boundary, unavailable execution capability, or hard session/tool limit prevents responsible progress. Record the exact blocker and the next concrete action in the repository backlog or execution log.
 - Before ending, leave the repository in a coherent state, with no unverified claims and with the next task obvious from the backlog. Do not ask the owner to prompt continuation again.
+
+
+## GitHub Actions quota and private-batch execution
+
+When the included GitHub Actions minutes are exhausted while the repository is private:
+
+- Continue repository inspection, implementation, tests authored, and documentation work on private branches. Accumulate coherent feature batches rather than changing visibility for one or two workflow runs.
+- Before any temporary public validation window, review the complete branch diff, repository contents, workflows, issues, and commit history for credentials, personal data, private material, and other content that must not become public. Do not assume secret scanning alone makes publication safe.
+- Use one planned validation window only after a substantial batch is ready. Run every required workflow against the exact batch head without weakening checks. Return the repository to private immediately after the validation window.
+- Do not merge a pull request automatically after successful checks. Keep the merge decision separate.
+- If the batch cannot be exposed safely, keep it private and wait for the included quota reset or another approved validation path.
