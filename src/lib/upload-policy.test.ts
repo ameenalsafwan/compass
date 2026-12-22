@@ -25,6 +25,9 @@ test('keeps the existing memory-buffering behavior explicit until deployment sto
 test('accepts the exact per-file limit and rejects oversized or unverifiable file sizes', () => {
   assert.doesNotThrow(() => assertUploadFileSize(uploadPolicy.limits.fileSize))
   assert.doesNotThrow(() => assertUploadFileSize(1024, 1024))
+  assert.doesNotThrow(() => assertUploadFileSize(undefined, 1024))
+  assert.doesNotThrow(() => assertUploadFileSize(null, 1024))
+  assert.throws(() => assertUploadFileSize(undefined), /verifiable declared size or buffer length/)
   assert.throws(() => assertUploadFileSize(uploadPolicy.limits.fileSize + 1), /20 MiB limit/)
   assert.throws(() => assertUploadFileSize(1, uploadPolicy.limits.fileSize + 1), /20 MiB limit/)
   assert.throws(() => assertUploadFileSize(1024, 1025), /does not match its buffer length/)
