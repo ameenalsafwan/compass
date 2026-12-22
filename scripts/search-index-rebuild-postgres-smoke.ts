@@ -195,6 +195,14 @@ const main = async (): Promise<void> => {
     `)
     const beforeAudit = await payload.db.drizzle.execute(sql`SELECT count(*)::integer AS count FROM public.audit_events`)
 
+    const currentArticleDoc = await payload.findByID({
+      collection: 'articles',
+      id: fixtureArticleIDs[0],
+      depth: 0,
+      locale: 'ar',
+      fallbackLocale: false,
+      overrideAccess: true,
+    })
     let concurrentCLI: Promise<{ stdout: string; stderr: string }> | undefined
     let beforeArticle: { article: Record<string, unknown>; localized: Record<string, unknown> } | undefined
 
@@ -231,33 +239,18 @@ const main = async (): Promise<void> => {
           throw new Error('The rebuild CLI did not reach the expected row-lock wait during the concurrency fixture.')
         }
 
-        const currentArticle = await tx.execute(sql`
-          SELECT published_at
-          FROM public.articles
-          WHERE id = ${fixtureArticleIDs[0]}
-        `)
-        const publishedAtValue = (currentArticle.rows[0] as { published_at: Date | string }).published_at
-        const publishedAt =
-          publishedAtValue instanceof Date ? publishedAtValue.toISOString() : new Date(publishedAtValue).toISOString()
         const concurrentContent = {
           root: {
             children: [{ text: `Concurrent body ${fixtureArticleIDs[0]}` }],
           },
         }
         const concurrentTitle = `Concurrent editorial update ${fixtureArticleIDs[0]}`
-        const concurrentSlug = `${marker}_ar_${fixtureArticleIDs[0]}`
         const concurrentSummary = `${marker}_concurrent_summary`
         const concurrentReviewHash = getArticleReviewHash({
+          ...(currentArticleDoc as unknown as Record<string, unknown>),
           title: concurrentTitle,
-          slug: concurrentSlug,
           summary: concurrentSummary,
           content: concurrentContent,
-          coverImage: null,
-          categories: [],
-          authors: [],
-          publishedAt,
-          sources: [],
-          seo: { title: null, description: null },
         })
 
         await tx.execute(sql`
