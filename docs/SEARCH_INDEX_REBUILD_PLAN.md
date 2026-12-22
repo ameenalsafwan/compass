@@ -4,7 +4,7 @@
 
 Define a deterministic, repeatable way to rebuild the localized keyword-search field without changing editorial content, review decisions, publication dates, document timestamps, or version history.
 
-This plan is deliberately read-only until the database adapter's supported runtime query/transaction API and the exact Payload 3.97.0 lifecycle behavior have been verified. No production backfill is authorized by this document.
+The read-only verifier and guarded rebuild command are implemented but have not yet been executed. The rebuild defaults to dry-run; writes require explicit environment gates. No production backfill is authorized by this document.
 
 ## Confirmed application behavior
 
@@ -33,11 +33,11 @@ The rebuild target is the live localized search value for published articles onl
    - Keep this phase read-only and repeatable.
 
 2. **Supported database write path**
-   - Inspect the exact installed `@payloadcms/db-postgres@3.97.0` adapter exports and runtime database object before choosing a write API.
+   - The exact `@payloadcms/db-postgres@3.97.0` source was inspected: it exposes Drizzle on `payload.db.drizzle`, and exports Drizzle's parameterized `sql` tag. The rebuild script uses this supported adapter surface rather than a transitive `pg` dependency.
    - Prefer a narrowly scoped, parameterized SQL update of only `articles_locales.search_text`, joined to `articles` and restricted to `_status = 'published'` plus the exact locale and parent ID.
    - Do not update `articles.updated_at`, `articles.created_at`, review columns, publication status, relation rows, audit events, or any `_articles_v*` table.
-   - Use a transaction and concurrency-safe row selection/update strategy so a concurrent editorial save cannot be overwritten by a stale precomputed value. If this cannot be guaranteed, require a controlled maintenance window rather than silently racing editors.
-   - Do not rely on undocumented `payload.db` internals or a transitive `pg` dependency. Add a direct dependency only if the project explicitly chooses and validates that approach.
+   - The implemented script locks both the parent article and localized row with `FOR UPDATE` in each write batch, then recomputes the value from the locked database content and updates only `articles_locales.search_text` in the same transaction. Dry-run batches do not acquire row locks. If this cannot be guaranteed, require a controlled maintenance window rather than silently racing editors.
+   - Do not rely on undocumented adapter internals or a transitive `pg` dependency. The implementation uses the documented Drizzle surface and parameterized SQL.
 
 3. **Safety controls**
    - Require an explicit apply flag; default to dry-run.
@@ -59,11 +59,13 @@ The rebuild target is the live localized search value for published articles onl
 ## Current implementation checkpoint
 
 - `pnpm search:index:verify` is a read-only drift detector.
+- `pnpm search:index:rebuild` defaults to dry-run. To write, both `--apply` and `COMPASS_SEARCH_INDEX_REBUILD_ALLOW_WRITE=true` are required; production additionally requires `COMPASS_SEARCH_INDEX_REBUILD_ALLOW_PRODUCTION=true`.
+- The rebuild processes published live locale rows in batches of 100, locks the article and locale rows during writes, changes only `articles_locales.search_text`, and runs a post-write verification. It does not write version tables or invoke collection hooks.
 - The verifier explicitly selects live documents (`draft: false`) and published articles only, matching the public search index boundary.
 - It checks Arabic and English independently with locale fallback disabled.
-- No backfill, database write, migration, or production data change has been performed.
+- No backfill, database write, migration, or production data change has been performed. The new rebuild command has not been run.
 - CI, typecheck, build, and database integration tests remain pending the consolidated validation window.
 
 ## Exit criteria
 
-A rebuild implementation is not ready until the exact adapter API is verified, the dry-run and apply paths are tested against an isolated PostgreSQL database, the lifecycle and concurrency cases above pass, and a post-run verification proves that all published localized live rows match the canonical derived text.
+The rebuild command is not ready for production use until dry-run and apply paths are tested against an isolated PostgreSQL database, the lifecycle and concurrency cases above pass, and a post-run verification proves that all published localized live rows match the canonical derived text.
