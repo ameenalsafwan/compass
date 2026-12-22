@@ -105,7 +105,7 @@ export const Media: CollectionConfig = {
       async ({ collection, data, originalDoc, req }) => {
         const uploadFile = req.file as unknown as { size?: unknown; data?: unknown } | undefined
         if (uploadFile) {
-          const actualByteLength = Buffer.isBuffer(uploadFile.data)
+          const actualByteLength = ArrayBuffer.isView(uploadFile.data)
             ? uploadFile.data.byteLength
             : undefined
           assertUploadFileSize(uploadFile.size, actualByteLength)
