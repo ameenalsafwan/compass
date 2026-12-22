@@ -278,6 +278,14 @@ test('admin login, editor navigation, media upload, and public article rendering
     )
     expect(published.status, JSON.stringify(published.body)).toBe(200)
 
+    const searchResponse = await page.goto(`/search?q=${encodeURIComponent('Browser CSP smoke')}`, {
+      waitUntil: 'domcontentloaded',
+    })
+    assertCurrentCSP(searchResponse)
+    await expect(page.getByRole('heading', { level: 1, name: 'البحث في مكتبة البوصلة' })).toBeVisible()
+    await expect(page.getByRole('link', { name: title })).toBeVisible()
+    await assertNoCSPViolations(page)
+
     const articleResponse = await page.goto(`/articles/${slug}`, {
       waitUntil: 'domcontentloaded',
     })
