@@ -58,10 +58,19 @@ export default buildConfig({
       cleanupFailedMediaUpload,
       ({ collection, error, req }) => {
         if (collection?.slug !== 'media') return
+        const errorRecord = error as { code?: unknown; name?: unknown } | null
+        const errorName =
+          typeof errorRecord?.name === 'string' && /^[A-Za-z][A-Za-z0-9]*$/.test(errorRecord.name)
+            ? errorRecord.name
+            : 'UnknownError'
+        const errorCode =
+          typeof errorRecord?.code === 'string' && /^[A-Z0-9_]{1,64}$/.test(errorRecord.code)
+            ? errorRecord.code
+            : undefined
         req.payload.logger.error({
           event: 'media.upload_failed',
-          errorName: error instanceof Error ? error.name : 'UnknownError',
-          errorMessage: error instanceof Error ? error.message : 'Unknown media upload error.',
+          errorName,
+          ...(errorCode ? { errorCode } : {}),
         })
       },
     ],
