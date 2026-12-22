@@ -292,7 +292,8 @@ async function assertDatabaseIsEmpty(connection: PgConnection): Promise<void> {
         ('pg_collation'), ('pg_statistic_ext'), ('pg_ts_config'), ('pg_ts_dict'),
         ('pg_ts_parser'), ('pg_ts_template'), ('pg_event_trigger'), ('pg_default_acl'),
         ('pg_publication'), ('pg_foreign_data_wrapper'), ('pg_foreign_server'),
-        ('pg_largeobject_metadata'), ('pg_transform'), ('pg_am'), ('pg_subscription')
+        ('pg_largeobject_metadata'), ('pg_transform'), ('pg_am'), ('pg_subscription'),
+        ('pg_cast'), ('pg_language')
     ),
     missing_catalogs AS (
       SELECT relname FROM required_catalogs
@@ -325,6 +326,8 @@ async function assertDatabaseIsEmpty(connection: PgConnection): Promise<void> {
         OR EXISTS (SELECT 1 FROM pg_transform)
         OR EXISTS (SELECT 1 FROM pg_am WHERE amname NOT IN ('heap', 'btree', 'hash', 'gist', 'gin', 'spgist', 'brin'))
         OR EXISTS (SELECT 1 FROM pg_subscription WHERE subdbid = (SELECT oid FROM pg_database WHERE datname = current_database()))
+        OR EXISTS (SELECT 1 FROM pg_cast WHERE oid > 16383)
+        OR EXISTS (SELECT 1 FROM pg_language WHERE lanispl AND oid > 16383)
       THEN 'not-empty' ELSE 'empty' END`,
   ], connection.env)
 
