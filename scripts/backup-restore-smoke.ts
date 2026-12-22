@@ -151,13 +151,52 @@ async function main(): Promise<void> {
       'SELECT marker FROM restore_sentinel WHERE id = 1',
     ], target.env)
     assert.equal(sentinelQuery.stdout.trim(), 'must-survive-rejected-restore')
+    const shellTypeRestoreRoot = path.join(temporaryDirectory, 'shell-type-restore')
     await runCommand('psql', [
       ...target.args,
       '--no-psqlrc',
       '--set',
       'ON_ERROR_STOP=1',
       '--command',
-      "DROP TABLE restore_sentinel; CREATE FUNCTION public.restore_sentinel_function() RETURNS integer LANGUAGE SQL IMMUTABLE AS 'SELECT 7'; CREATE TYPE public.restore_sentinel_type AS ENUM ('must-survive'); CREATE TABLE public.restore_sentinel_stats_table (marker integer, marker_text text); CREATE STATISTICS public.restore_sentinel_stats (dependencies) ON marker, marker_text FROM public.restore_sentinel_stats_table; CREATE TEXT SEARCH DICTIONARY public.restore_sentinel_dictionary (TEMPLATE = pg_catalog.simple); CREATE FUNCTION public.restore_sentinel_date_to_uuid(date) RETURNS uuid LANGUAGE SQL IMMUTABLE AS 'SELECT ''00000000-0000-0000-0000-000000000001''::uuid'; CREATE CAST (date AS uuid) WITH FUNCTION public.restore_sentinel_date_to_uuid(date); CREATE PROCEDURAL LANGUAGE restore_sentinel_language HANDLER plpgsql_call_handler",
+      'DROP TABLE restore_sentinel; CREATE TYPE public.restore_sentinel_shell',
+    ], target.env)
+    await assert.rejects(
+      restoreBackup({
+        backupEncryptionKey: encryptionKey,
+        backupFile,
+        confirmIsolatedTarget: true,
+        restoreDatabaseUrl: targetUrl.toString(),
+        restoreRoot: shellTypeRestoreRoot,
+      }),
+      /Restore target database must be empty/,
+    )
+    await assert.rejects(stat(shellTypeRestoreRoot), { code: 'ENOENT' })
+    const preservedShellType = await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--tuples-only',
+      '--no-align',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      "SELECT (NOT typisdefined)::text || ':' || typtype FROM pg_type WHERE typname = 'restore_sentinel_shell' AND typnamespace = 'public'::regnamespace",
+    ], target.env)
+    assert.equal(preservedShellType.stdout.trim(), 'true:p')
+    await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      'DROP TYPE public.restore_sentinel_shell',
+    ], target.env)
+    await runCommand('psql', [
+      ...target.args,
+      '--no-psqlrc',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      "CREATE FUNCTION public.restore_sentinel_function() RETURNS integer LANGUAGE SQL IMMUTABLE AS 'SELECT 7'; CREATE TYPE public.restore_sentinel_type AS ENUM ('must-survive'); CREATE TABLE public.restore_sentinel_stats_table (marker integer, marker_text text); CREATE STATISTICS public.restore_sentinel_stats (dependencies) ON marker, marker_text FROM public.restore_sentinel_stats_table; CREATE TEXT SEARCH DICTIONARY public.restore_sentinel_dictionary (TEMPLATE = pg_catalog.simple); CREATE FUNCTION public.restore_sentinel_date_to_uuid(date) RETURNS uuid LANGUAGE SQL IMMUTABLE AS 'SELECT ''00000000-0000-0000-0000-000000000001''::uuid'; CREATE CAST (date AS uuid) WITH FUNCTION public.restore_sentinel_date_to_uuid(date); CREATE PROCEDURAL LANGUAGE restore_sentinel_language HANDLER plpgsql_call_handler",
     ], target.env)
     await assert.rejects(
       restoreBackup({
