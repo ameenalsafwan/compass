@@ -1,5 +1,8 @@
 # خريطة حزم العمل الكبرى — COMPASS
 
+> **المرجع الاستراتيجي الأعلى:** [الرؤية الجوهرية الحاكمة لمشروع COMPASS](COMPASS_CORE_VISION.md](COMPASS_CORE_VISION.md) — يحدد هوية COMPASS كمصنع محتوى ذكي واسع الأتمتة ويحكم تفسير هذه الوثيقة وأولوياتها.
+
+
 - **الحالة:** تنظيم تنفيذي معتمد من صاحب المشروع؛ الحزم وسيلة لتجميع العمل وليست اعتماداً جديداً لنطاق المنتج أو النسخة الأولى.
 - **آخر تحديث:** 2026-12-22
 - **المراجع الحاكمة:** `PRODUCT_SPEC.md`، `DECISIONS.md`، `DECISION_VERIFICATION_MATRIX.md`، `REQUIREMENTS_TRACEABILITY.md`، `CONSISTENCY_REVIEW.md`، `ARCHITECTURE_BLUEPRINT.md`، `IMPLEMENTATION_BACKLOG.md`، `EXECUTION_POLICY.md`.
