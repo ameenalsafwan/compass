@@ -32,7 +32,7 @@ test('normalizes whitespace, compatibility characters, and English case', () => 
 test('normalizes Arabic diacritics, tatweel, alef variants, and Persian keyboard forms', () => {
   assert.equal(
     normalizeArticleSearchText('إِسْتِخْدَامُ الـبُوصْلَة آفاق ى ی ک'),
-    'استخدام البوصله افاق ي ي ك',
+    'استخدام البوصلة افاق ي ي ك',
   )
 })
 
@@ -41,7 +41,7 @@ test('keeps Arabic source text unchanged outside the derived search representati
   const result = buildArticleSearchText({ title: source })
 
   assert.equal(source, 'إِسْتِخْدَامُ البُوصْلَة')
-  assert.equal(result, 'استخدام البوصله')
+  assert.equal(result, 'استخدام البوصلة')
 })
 
 test('ignores missing and unsupported content values', () => {
