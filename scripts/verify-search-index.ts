@@ -16,6 +16,8 @@ const main = async (): Promise<void> => {
       while (true) {
         const result = await payload.find({
           collection: 'articles',
+          draft: false,
+          where: { _status: { equals: 'published' } },
           depth: 0,
           fallbackLocale: false,
           limit: 100,
