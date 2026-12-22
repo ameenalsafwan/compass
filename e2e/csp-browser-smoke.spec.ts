@@ -119,6 +119,7 @@ test('admin login, editor navigation, media upload, and public article rendering
 
   let mediaId: string | number | undefined
   let articleId: string | number | undefined
+  let draftArticleId: string | number | undefined
   let mediaFilename: string | undefined
 
   try {
@@ -286,6 +287,28 @@ test('admin login, editor navigation, media upload, and public article rendering
     await expect(page.getByRole('link', { name: title })).toBeVisible()
     await assertNoCSPViolations(page)
 
+    const draftSlug = `csp-browser-smoke-draft-${suffix}`
+    const draftTitle = `Private Draft Search Sentinel ${suffix.slice(0, 8)}`
+    const draftCreated = await browserAPI(page, 'POST', '/api/articles?locale=ar', {
+      title: draftTitle,
+      slug: draftSlug,
+      summary: 'This draft must never appear in public search results.',
+      content,
+      _status: 'draft',
+    })
+    expect(draftCreated.status, JSON.stringify(draftCreated.body)).toBe(201)
+    draftArticleId = (draftCreated.body as { doc?: { id?: string | number } }).doc?.id
+    expect(draftArticleId).toBeDefined()
+
+    const draftSearchResponse = await page.goto(
+      `/search?q=${encodeURIComponent('Private Draft Search Sentinel')}`,
+      { waitUntil: 'domcontentloaded' },
+    )
+    assertCurrentCSP(draftSearchResponse)
+    await expect(page.getByRole('heading', { name: 'لم نعثر على نتائج مطابقة.' })).toBeVisible()
+    await expect(page.getByRole('link', { name: draftTitle })).toHaveCount(0)
+    await assertNoCSPViolations(page)
+
     const articleResponse = await page.goto(`/articles/${slug}`, {
       waitUntil: 'domcontentloaded',
     })
@@ -329,6 +352,9 @@ test('admin login, editor navigation, media upload, and public article rendering
       }),
     )
   } finally {
+    if (draftArticleId !== undefined) {
+      await browserAPI(page, 'DELETE', `/api/articles/${draftArticleId}?locale=ar`).catch(() => undefined)
+    }
     if (articleId !== undefined) {
       await browserAPI(page, 'DELETE', `/api/articles/${articleId}?locale=ar`).catch(() => undefined)
     }
