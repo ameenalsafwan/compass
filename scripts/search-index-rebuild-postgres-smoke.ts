@@ -7,6 +7,10 @@ import { sql } from '@payloadcms/db-postgres'
 import { buildArticleSearchText } from '../src/lib/article-search-text'
 import { getArticleReviewHash } from '../src/lib/article-review'
 
+if (process.env.GITHUB_ACTIONS !== 'true' || process.env.CI !== 'true') {
+  throw new Error('The PostgreSQL rebuild smoke test may run only inside GitHub Actions CI.')
+}
+
 const databaseURL = process.env.DATABASE_URL
 if (process.env.NODE_ENV !== 'production') {
   throw new Error('The PostgreSQL rebuild smoke test requires NODE_ENV=production.')
@@ -18,6 +22,9 @@ if (!databaseURL) {
 const parsedDatabaseURL = new URL(databaseURL)
 if (!['localhost', '127.0.0.1', '::1'].includes(parsedDatabaseURL.hostname)) {
   throw new Error('Refusing to run the rebuild smoke test against a non-local database host.')
+}
+if (parsedDatabaseURL.username !== 'compass' || parsedDatabaseURL.port !== '5432') {
+  throw new Error('Refusing to run the rebuild smoke test outside the dedicated CI PostgreSQL service account and port.')
 }
 if (parsedDatabaseURL.pathname !== '/compass') {
   throw new Error('Refusing to run the rebuild smoke test against a database other than compass.')
