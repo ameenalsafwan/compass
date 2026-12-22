@@ -37,17 +37,24 @@ type FixtureRow = {
   status: string
 }
 
-const runRebuildCLI = async (): Promise<{ stdout: string; stderr: string }> =>
+const runRebuildCLI = async (
+  args: string[],
+  expectedExitCode = 0,
+): Promise<{ stdout: string; stderr: string }> =>
   new Promise((resolve, reject) => {
     const child = spawn(
       'pnpm',
-      ['exec', 'tsx', 'scripts/rebuild-search-index.ts', '--apply'],
+      ['exec', 'tsx', 'scripts/rebuild-search-index.ts', ...args],
       {
         env: {
           ...process.env,
           NODE_ENV: 'production',
-          COMPASS_SEARCH_INDEX_REBUILD_ALLOW_WRITE: 'true',
-          COMPASS_SEARCH_INDEX_REBUILD_ALLOW_PRODUCTION: 'true',
+          ...(args.includes('--apply')
+            ? {
+                COMPASS_SEARCH_INDEX_REBUILD_ALLOW_WRITE: 'true',
+                COMPASS_SEARCH_INDEX_REBUILD_ALLOW_PRODUCTION: 'true',
+              }
+            : {}),
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       },
@@ -72,7 +79,7 @@ const runRebuildCLI = async (): Promise<{ stdout: string; stderr: string }> =>
     })
     child.once('exit', (code, signal) => {
       clearTimeout(timeout)
-      if (code !== 0) {
+      if (code !== expectedExitCode) {
         reject(
           new Error(
             `Search-index rebuild CLI failed (code=${code}, signal=${signal}).\\nstdout:\\n${stdout}\\nstderr:\\n${stderr}`,
@@ -203,6 +210,28 @@ const main = async (): Promise<void> => {
       fallbackLocale: false,
       overrideAccess: true,
     })
+    const dryRun = await runRebuildCLI([], 1)
+    const dryRunLine = dryRun.stdout
+      .split('\n')
+      .find((line) => line.startsWith('{') && line.includes('"mode":"dry-run"'))
+    assert.ok(dryRunLine, `Expected dry-run result JSON in CLI output.\\n${dryRun.stdout}\\n${dryRun.stderr}`)
+    const dryRunResult = JSON.parse(dryRunLine) as {
+      mode: string
+      wouldUpdateCount: number
+      results: Record<'ar' | 'en', { mismatchCount: number }>
+    }
+    assert.equal(dryRunResult.mode, 'dry-run')
+    assert.equal(dryRunResult.results.ar.mismatchCount, fixtureCount)
+    assert.equal(dryRunResult.results.en.mismatchCount, fixtureCount)
+    assert.equal(dryRunResult.wouldUpdateCount, fixtureCount * locales.length)
+
+    const unchangedAfterDryRun = await payload.db.drizzle.execute(sql\`
+      SELECT count(*)::integer AS count
+      FROM public.articles_locales
+      WHERE slug LIKE ${marker} || '%' AND search_text = 'legacy stale search value'
+    \`)
+    assert.equal((unchangedAfterDryRun.rows[0] as { count: number }).count, fixtureCount * locales.length)
+
     let concurrentCLI: Promise<{ stdout: string; stderr: string }> | undefined
     let beforeArticle: { article: Record<string, unknown>; localized: Record<string, unknown> } | undefined
 
@@ -216,7 +245,7 @@ const main = async (): Promise<void> => {
           FOR UPDATE OF a, al
         `)
 
-        concurrentCLI = runRebuildCLI()
+        concurrentCLI = runRebuildCLI(['--apply'])
 
         let waiting = false
         for (let attempt = 0; attempt < 300; attempt += 1) {
@@ -375,6 +404,7 @@ const main = async (): Promise<void> => {
       JSON.stringify({
         message: 'Isolated PostgreSQL search-index rebuild smoke passed.',
         publishedArticles: fixtureCount,
+        dryRunMismatchCount: dryRunResult.wouldUpdateCount,
         localizedRowsUpdated: fixtureCount * locales.length,
         draftOnlyRowsPreserved: locales.length,
         versionSnapshotsPreserved: true,
