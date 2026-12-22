@@ -22,7 +22,8 @@
     "jobs:storage-cleanup": "payload jobs:run --cron '*/5 * * * *' --queue storage-cleanup --limit 25 --handle-schedules",
     "jobs:storage-cleanup:once": "payload jobs:run --queue storage-cleanup --limit 25",
     "jobs:storage-cleanup:verify": "tsx scripts/verify-storage-cleanup-worker.ts",
-    "search:index:verify": "tsx scripts/verify-search-index.ts"
+    "search:index:verify": "tsx scripts/verify-search-index.ts",
+    "search:index:rebuild": "tsx scripts/rebuild-search-index.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.97.0",
