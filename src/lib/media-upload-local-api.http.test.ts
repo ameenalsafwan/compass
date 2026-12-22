@@ -163,6 +163,19 @@ test('Local API rejects an oversized file before writing files or queuing cleanu
       overrideAccess: true,
     })
     assert.equal(remainingMedia.docs.length, 0)
+
+    const cleanupJobs = await payload.find({
+      collection: 'payload-jobs',
+      where: { queue: { equals: 'storage-cleanup' } },
+      depth: 0,
+      limit: 100,
+      overrideAccess: true,
+    })
+    const matchingCleanupJobs = cleanupJobs.docs.filter((job) => {
+      const input = job.input as { filename?: string } | undefined
+      return input?.filename === filename
+    })
+    assert.equal(matchingCleanupJobs.length, 0)
     await assert.rejects(fs.stat(filePath), { code: 'ENOENT' })
   } finally {
     await fs.rm(filePath, { force: true }).catch(() => undefined)
