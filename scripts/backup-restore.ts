@@ -504,10 +504,10 @@ export async function restoreBackup(options: {
     await validateArchiveEntries(migrationsArchive)
 
     const connection = parsePgConnection(options.restoreDatabaseUrl)
+    await ensureDirectoryDoesNotExist(outputRoot)
     await assertDatabaseIsEmpty(connection)
 
     await mkdir(path.dirname(outputRoot), { recursive: true })
-    await ensureDirectoryDoesNotExist(outputRoot)
     await mkdir(outputRoot)
     restoreRootCreated = true
     await mkdir(path.join(outputRoot, 'media'))
