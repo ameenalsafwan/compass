@@ -140,7 +140,7 @@ async function main(): Promise<void> {
       /Restore target database must be empty/,
     )
     await assert.rejects(stat(nonEmptyRestoreRoot), { code: 'ENOENT' })
-    const sentinel = await runCommand('psql', [
+    const sentinelQuery = await runCommand('psql', [
       ...target.args,
       '--no-psqlrc',
       '--tuples-only',
@@ -150,7 +150,7 @@ async function main(): Promise<void> {
       '--command',
       'SELECT marker FROM restore_sentinel WHERE id = 1',
     ], target.env)
-    assert.equal(sentinel.stdout.trim(), 'must-survive-rejected-restore')
+    assert.equal(sentinelQuery.stdout.trim(), 'must-survive-rejected-restore')
     await runCommand('psql', [
       ...target.args,
       '--no-psqlrc',
@@ -258,8 +258,8 @@ async function main(): Promise<void> {
     await assert.rejects(stat(tamperedRoot), { code: 'ENOENT' })
 
     await mkdir(protectedRoot)
-    const sentinel = path.join(protectedRoot, 'keep.txt')
-    await writeFile(sentinel, 'existing-data-must-not-be-deleted')
+    const sentinelPath = path.join(protectedRoot, 'keep.txt')
+    await writeFile(sentinelPath, 'existing-data-must-not-be-deleted')
     await assert.rejects(
       restoreBackup({
         backupEncryptionKey: encryptionKey,
@@ -270,7 +270,7 @@ async function main(): Promise<void> {
       }),
       /Restore output already exists/,
     )
-    assert.equal(await readFile(sentinel, 'utf8'), 'existing-data-must-not-be-deleted')
+    assert.equal(await readFile(sentinelPath, 'utf8'), 'existing-data-must-not-be-deleted')
 
     process.stdout.write(
       'Backup/restore smoke passed: encrypted PostgreSQL dump, media archive, manifest integrity, isolated restore, tamper rejection, non-empty catalog rejection, and non-destructive output guard.\n',
